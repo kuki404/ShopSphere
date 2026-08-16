@@ -349,3 +349,25 @@ event-name mismatch, and an unguarded `ProtectedBrowserStorage.GetAsync`) were c
 here and none reproduced: `<Routes @rendermode="InteractiveServer" />` is present, the only
 `forceLoad: true` call navigates to the public `/login` page, there is no SignalR in this project,
 and both `AuthSession`/`ThemeService` catch `CryptographicException` around their storage reads.
+
+Two more real defects surfaced during an independent verification pass over the same running
+stack, both dating from ShopSphere being scaffolded off a copy of TaskFlow's file tree:
+
+- **`ShopSphere.Api`/`ShopSphere.Infrastructure` shared TaskFlow's exact `UserSecretsId`.** User
+  Secrets are stored on disk keyed only by that GUID, not by project name — with the ID copied
+  verbatim, `dotnet run`/`dotnet test` for ShopSphere was silently reading *TaskFlow's* stored
+  `Sql:Port`, on a machine where both projects had been set up. Integration tests failed with a
+  raw TCP "connection refused" against the wrong port, no correctness bug in ShopSphere's own code
+  at all — just two projects fighting over one secrets bucket. Fixed by generating a fresh GUID for
+  both `.csproj` files. Worth calling out because it wouldn't reproduce on a machine that only ever
+  had ShopSphere checked out — exactly the kind of bug that survives a solo build-and-verify pass
+  and only shows up once a second, similarly-templated project exists alongside it.
+- **The integration test factory's fallback SQL password didn't match `.env.example`'s
+  placeholder.** `ShopSphereWebApplicationFactory` fell back to a hardcoded dev password when
+  `MSSQL_SA_PASSWORD` wasn't exported; that hardcoded value was a different string than
+  `.env.example`'s own placeholder, so `cp .env.example .env && docker compose up -d db && dotnet
+  test` — the exact flow this README's "Tests" section documents — would authenticate against the
+  wrong password and fail on a genuinely fresh clone, not just in a machine with leftover state.
+  Fixed by pointing the fallback at `.env.example`'s literal placeholder value instead, then
+  re-verified by resetting `.env` to that placeholder, clearing local User Secrets, and re-running
+  the full suite with zero manual credential setup.

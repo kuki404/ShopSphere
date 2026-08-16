@@ -30,7 +30,7 @@
     <Nullable>enable</Nullable>
     <!-- Same UserSecretsId as ShopSphere.Api on purpose: the EF Core design-time factory below
          reads the SQL password from the same local secrets store the running app uses. -->
-    <UserSecretsId>7c9c1c3e-2b4d-4c9e-9d3a-2a6f9c9a6f01</UserSecretsId>
+    <UserSecretsId>e0d53135-b61b-43ff-ae3a-f6aad7541b7d</UserSecretsId>
   </PropertyGroup>
 
 </Project>

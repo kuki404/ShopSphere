@@ -19,10 +19,12 @@ public class ShopSphereWebApplicationFactory : WebApplicationFactory<Program>
         // a test suite that legitimately registers/logs in many times in a few seconds.
         Environment.SetEnvironmentVariable("RateLimiting__Auth__PermitLimit", "1000");
 
-        // Falls back to the same values used by docker-compose.yml/.env locally — only applied
-        // if the environment (or User Secrets) hasn't already set them, so CI (which sets real
-        // secrets via repo secrets) and a local `dotnet user-secrets set` both still take priority.
-        SetIfUnset("Sql__Password", Environment.GetEnvironmentVariable("MSSQL_SA_PASSWORD") ?? "ShopSphere_Dev_Pwd#2026");
+        // Falls back to .env.example's own placeholder password — matches a fresh clone's
+        // untouched `.env`, so `cp .env.example .env && docker compose up -d db && dotnet test`
+        // works with zero manual setup. Only applied if the environment (or User Secrets) hasn't
+        // already set them, so CI (real repo secrets) and `dotnet user-secrets set` (a `.env` with
+        // a real, changed password) both still take priority.
+        SetIfUnset("Sql__Password", Environment.GetEnvironmentVariable("MSSQL_SA_PASSWORD") ?? "ChangeThis123!");
         SetIfUnset("Jwt__Secret", "local-integration-tests-signing-key-at-least-32-chars-long");
     }
 
