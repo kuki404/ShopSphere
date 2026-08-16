@@ -1,0 +1,52 @@
+@page "/orders"
+@attribute [Authorize]
+@using ShopSphere.Application.Common
+@using ShopSphere.Application.Dtos
+@using ShopSphere.Domain.Enums
+@inject ShopSphereApiClient ApiClient
+
+<PageTitle>My Orders - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">My orders</MudText>
+
+@if (orders is null)
+{
+    <MudSkeleton Width="100%" Height="200px" />
+}
+else if (orders.Items.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">You haven't placed any orders yet. <MudLink Href="/">Start shopping</MudLink>.</MudAlert>
+}
+else
+{
+    <MudTable Items="orders.Items" Hover="true">
+        <HeaderContent>
+            <MudTh>Order #</MudTh>
+            <MudTh>Date</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Total</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.OrderNumber</MudTd>
+            <MudTd>@context.CreatedAtUtc.ToLocalTime().ToString("g")</MudTd>
+            <MudTd><MudChip T="string" Color="@StatusColor(context.Status)">@context.Status</MudChip></MudTd>
+            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+            <MudTd><MudButton Href="@($"/orders/{context.Id}")">View</MudButton></MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<OrderSummaryDto>? orders;
+
+    protected override async Task OnInitializedAsync() => orders = await ApiClient.GetMyOrdersAsync();
+
+    private static Color StatusColor(OrderStatus status) => status switch
+    {
+        OrderStatus.Paid => Color.Success,
+        OrderStatus.Shipped => Color.Info,
+        OrderStatus.Cancelled => Color.Error,
+        _ => Color.Default
+    };
+}

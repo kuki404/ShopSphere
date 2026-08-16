@@ -1,0 +1,72 @@
+@page "/checkout"
+@attribute [Authorize]
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject CartState CartState
+@inject NavigationManager Navigation
+
+<PageTitle>Checkout - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Checkout</MudText>
+
+@if (stockConflictError is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">
+        @stockConflictError
+        <div class="mt-2"><MudLink Href="/cart">Review your cart</MudLink></div>
+    </MudAlert>
+}
+else if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<MudPaper Class="pa-4" Elevation="2" Style="max-width:520px">
+    <MudTextField T="string" Label="Full name" @bind-Value="shippingName" Required="true" />
+    <MudTextField T="string" Label="Address" @bind-Value="shippingAddressLine" Required="true" Class="mt-2" />
+    <MudTextField T="string" Label="City" @bind-Value="shippingCity" Required="true" Class="mt-2" />
+    <MudTextField T="string" Label="Postal code" @bind-Value="shippingPostalCode" Required="true" Class="mt-2" />
+    <MudTextField T="string" Label="Country" @bind-Value="shippingCountry" Required="true" Class="mt-2" />
+    <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="PlaceOrderAsync" Disabled="placing">
+        Place order (simulated payment)
+    </MudButton>
+</MudPaper>
+
+@code {
+    private string shippingName = string.Empty;
+    private string shippingAddressLine = string.Empty;
+    private string shippingCity = string.Empty;
+    private string shippingPostalCode = string.Empty;
+    private string shippingCountry = string.Empty;
+    private string? error;
+    private string? stockConflictError;
+    private bool placing;
+
+    private async Task PlaceOrderAsync()
+    {
+        placing = true;
+        error = null;
+        stockConflictError = null;
+
+        var (order, err) = await ApiClient.CheckoutAsync(new CheckoutRequest(shippingName, shippingAddressLine, shippingCity, shippingPostalCode, shippingCountry));
+        placing = false;
+
+        if (order is not null)
+        {
+            await CartState.RefreshAsync();
+            Navigation.NavigateTo($"/orders/{order.Id}");
+            return;
+        }
+
+        // The API returns a 409 Conflict specifically for a stock-conflict checkout failure — a
+        // clear "review your cart" state, distinct from a plain validation error.
+        if (err is { } message && message.Contains("out of stock", StringComparison.OrdinalIgnoreCase))
+        {
+            stockConflictError = message;
+        }
+        else
+        {
+            error = err;
+        }
+    }
+}

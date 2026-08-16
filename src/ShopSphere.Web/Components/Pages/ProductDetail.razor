@@ -1,0 +1,56 @@
+@page "/products/{Id:guid}"
+@attribute [AllowAnonymous]
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject CartState CartState
+@inject ISnackbar Snackbar
+
+<PageTitle>@(product?.Name ?? "Product") - ShopSphere</PageTitle>
+
+@if (product is null)
+{
+    <MudSkeleton Width="60%" Height="40px" />
+    <MudSkeleton Width="100%" Height="200px" Class="mt-2" />
+}
+else
+{
+    <MudText Typo="Typo.h4" GutterBottom="true">@product.Name</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@product.CategoryName &middot; SKU @product.Sku</MudText>
+    <MudText Class="mb-4">@product.Description</MudText>
+    <MudText Typo="Typo.h5" Class="mb-2">@product.Price.ToString("C")</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">@(product.StockQuantity > 0 ? $"{product.StockQuantity} in stock" : "Out of stock")</MudText>
+
+    <AuthorizeView>
+        <Authorized>
+            <MudNumericField T="int" @bind-Value="quantity" Min="1" Max="@(Math.Max(product.StockQuantity, 1))" Label="Quantity" Style="max-width:150px" />
+            <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(product.StockQuantity == 0)" OnClick="AddToCartAsync">
+                Add to cart
+            </MudButton>
+        </Authorized>
+        <NotAuthorized>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/login">Log in to buy</MudButton>
+        </NotAuthorized>
+    </AuthorizeView>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private ProductDto? product;
+    private int quantity = 1;
+
+    protected override async Task OnInitializedAsync() => product = await ApiClient.GetProductAsync(Id);
+
+    private async Task AddToCartAsync()
+    {
+        var (cart, error) = await ApiClient.AddToCartAsync(new AddCartItemRequest(Id, quantity));
+        if (cart is not null)
+        {
+            await CartState.RefreshAsync();
+            Snackbar.Add("Added to cart.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(error ?? "Could not add to cart.", Severity.Error);
+        }
+    }
+}

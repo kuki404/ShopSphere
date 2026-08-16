@@ -1,0 +1,88 @@
+@page "/login"
+@layout Layout.MainLayout
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Log in - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Log in</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudForm @ref="form">
+                <MudTextField T="string" Label="Email" @bind-Value="email" Required="true" InputType="InputType.Email" />
+                <MudTextField T="string" Label="Password" @bind-Value="password" Required="true" InputType="InputType.Password" Class="mt-2" />
+                @if (error is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-3">@error</MudAlert>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-4" OnClick="LoginAsync" Disabled="loading">
+                    Log in
+                </MudButton>
+            </MudForm>
+            <MudText Class="mt-3">No account? <MudLink Href="/register">Register</MudLink></MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        <MudText Typo="Typo.h6" GutterBottom="true">Try it in 60 seconds</MudText>
+        <MudText Class="mb-2">Two seeded demo accounts — a Customer with existing order history, and an Admin who can manage the catalog — click either to jump straight in, no typing required.</MudText>
+        @foreach (var demo in demoLogins)
+        {
+            <MudButton Variant="Variant.Outlined" FullWidth="true" Class="mb-2" OnClick="@(() => LoginAsDemoAsync(demo.Email))" Disabled="loading">
+                @demo.Label
+            </MudButton>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    private MudForm form = default!;
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string? error;
+    private bool loading;
+
+    private static readonly (string Label, string Email)[] demoLogins =
+    [
+        ("Demo Customer", "customer@shopsphere.local"),
+        ("Demo Admin", "admin@shopsphere.local")
+    ];
+
+    private async Task LoginAsync()
+    {
+        loading = true;
+        error = null;
+        var (success, err) = await ApiClient.LoginAsync(new LoginRequest(email, password));
+        loading = false;
+        if (success)
+        {
+            // "/" is [Authorize]-gated only implicitly via catalog being public — never forceLoad
+            // here regardless: forceLoad would force a real unauthenticated HTTP round-trip that
+            // discards the circuit's just-updated in-memory auth state.
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            error = err;
+        }
+    }
+
+    private async Task LoginAsDemoAsync(string demoEmail)
+    {
+        loading = true;
+        error = null;
+        var (success, err) = await ApiClient.LoginAsync(new LoginRequest(demoEmail, "Demo123!"));
+        loading = false;
+        if (success)
+        {
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            error = err;
+        }
+    }
+}

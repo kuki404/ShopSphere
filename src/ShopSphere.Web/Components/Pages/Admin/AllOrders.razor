@@ -1,0 +1,66 @@
+@page "/admin/orders"
+@attribute [Authorize(Roles = "Admin")]
+@using ShopSphere.Application.Common
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+<PageTitle>All Orders - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">All orders</MudText>
+
+<MudButton Variant="Variant.Outlined" Class="mb-4" OnClick="ExportCsvAsync" Disabled="exporting" StartIcon="@Icons.Material.Filled.Download">
+    Export CSV
+</MudButton>
+
+@if (orders is null)
+{
+    <MudSkeleton Width="100%" Height="300px" />
+}
+else
+{
+    <MudTable Items="orders.Items" Hover="true">
+        <HeaderContent>
+            <MudTh>Order #</MudTh>
+            <MudTh>Date</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Payment</MudTh>
+            <MudTh>Total</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.OrderNumber</MudTd>
+            <MudTd>@context.CreatedAtUtc.ToLocalTime().ToString("g")</MudTd>
+            <MudTd>@context.Status</MudTd>
+            <MudTd>@context.PaymentStatus</MudTd>
+            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<OrderSummaryDto>? orders;
+    private bool exporting;
+
+    protected override async Task OnInitializedAsync() => orders = await ApiClient.AdminListOrdersAsync(pageSize: 100);
+
+    private async Task ExportCsvAsync()
+    {
+        exporting = true;
+        // The export endpoint streams row-by-row server-side (see OrdersController.ExportCsv) —
+        // this client-side call still buffers the response into bytes because a browser download
+        // needs one complete Blob; the server-side streaming win is memory usage on the Api, not
+        // here.
+        var bytes = await ApiClient.DownloadOrdersCsvAsync();
+        exporting = false;
+
+        if (bytes is null)
+        {
+            Snackbar.Add("Could not export orders.", Severity.Error);
+            return;
+        }
+
+        var fileName = $"orders-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        await JsRuntime.InvokeVoidAsync("downloadFileFromBytes", fileName, Convert.ToBase64String(bytes), "text/csv");
+    }
+}

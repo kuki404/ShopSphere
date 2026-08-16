@@ -1,0 +1,83 @@
+@page "/admin/products"
+@attribute [Authorize(Roles = "Admin")]
+@using ShopSphere.Application.Common
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject ISnackbar Snackbar
+
+<PageTitle>Manage Products - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Manage products</MudText>
+
+@if (products is null)
+{
+    <MudSkeleton Width="100%" Height="300px" />
+}
+else
+{
+    <MudTable Items="products.Items" Hover="true">
+        <HeaderContent>
+            <MudTh>SKU</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Price</MudTh>
+            <MudTh>Stock</MudTh>
+            <MudTh>Active</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Sku</MudTd>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.Price.ToString("C")</MudTd>
+            <MudTd>
+                <MudNumericField T="int" Value="context.StockQuantity" Min="0"
+                                  ValueChanged="@(q => UpdateStockAsync(context, q))" Style="max-width:100px" />
+            </MudTd>
+            <MudTd>
+                <MudSwitch T="bool" Value="context.IsActive" ValueChanged="@(v => ToggleActiveAsync(context, v))" Color="Color.Primary" />
+            </MudTd>
+            <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeleteAsync(context.Id))" aria-label="Delete product" /></MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<ProductDto>? products;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync() => products = await ApiClient.AdminListProductsAsync(pageSize: 100);
+
+    private async Task UpdateStockAsync(ProductDto product, int quantity)
+    {
+        var (_, error) = await ApiClient.UpdateStockAsync(product.Id, new UpdateStockRequest(quantity, product.RowVersion));
+        if (error is not null)
+        {
+            Snackbar.Add(error, Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task ToggleActiveAsync(ProductDto product, bool isActive)
+    {
+        var (_, error) = await ApiClient.UpdateProductAsync(product.Id,
+            new UpdateProductRequest(product.CategoryId, product.Name, product.Description, product.Price, isActive, product.RowVersion));
+        if (error is not null)
+        {
+            Snackbar.Add(error, Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        var response = await ApiClient.DeleteProductAsync(id);
+        if (!response.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Could not delete product.", Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+}

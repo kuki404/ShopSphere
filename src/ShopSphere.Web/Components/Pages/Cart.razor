@@ -1,0 +1,82 @@
+@page "/cart"
+@attribute [Authorize]
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject CartState CartState
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Cart - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Your cart</MudText>
+
+@if (cart is null)
+{
+    <MudSkeleton Width="100%" Height="120px" />
+}
+else if (cart.Items.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Your cart is empty. <MudLink Href="/">Browse the catalog</MudLink> to add something.</MudAlert>
+}
+else
+{
+    <MudTable Items="cart.Items" Hover="true">
+        <HeaderContent>
+            <MudTh>Product</MudTh>
+            <MudTh>Unit price</MudTh>
+            <MudTh>Quantity</MudTh>
+            <MudTh>Line total</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>
+                @context.ProductName
+                @if (!context.IsActive)
+                {
+                    <MudChip T="string" Color="Color.Warning" Size="Size.Small" Class="ml-2">No longer available</MudChip>
+                }
+                else if (context.Quantity > context.AvailableStock)
+                {
+                    <MudChip T="string" Color="Color.Error" Size="Size.Small" Class="ml-2">Only @context.AvailableStock left</MudChip>
+                }
+            </MudTd>
+            <MudTd>@context.UnitPrice.ToString("C")</MudTd>
+            <MudTd>
+                <MudNumericField T="int" Value="context.Quantity" Min="1" Max="999"
+                                  ValueChanged="@(q => UpdateQuantityAsync(context.ProductId, q))" Style="max-width:100px" />
+            </MudTd>
+            <MudTd>@((context.UnitPrice * context.Quantity).ToString("C"))</MudTd>
+            <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => RemoveAsync(context.ProductId))" aria-label="Remove item" /></MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    <MudText Typo="Typo.h5" Class="mt-4">Total: @cart.Total.ToString("C")</MudText>
+    <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo("/checkout"))">
+        Proceed to checkout
+    </MudButton>
+}
+
+@code {
+    private CartDto? cart;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        cart = await ApiClient.GetCartAsync();
+        await CartState.RefreshAsync();
+    }
+
+    private async Task UpdateQuantityAsync(Guid productId, int quantity)
+    {
+        cart = await ApiClient.UpdateCartItemAsync(productId, new UpdateCartItemRequest(quantity)) ?? cart;
+        await CartState.RefreshAsync();
+    }
+
+    private async Task RemoveAsync(Guid productId)
+    {
+        cart = await ApiClient.RemoveCartItemAsync(productId) ?? cart;
+        await CartState.RefreshAsync();
+        Snackbar.Add("Removed from cart.", Severity.Info);
+    }
+}

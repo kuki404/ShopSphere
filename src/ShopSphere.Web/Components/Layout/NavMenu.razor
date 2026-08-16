@@ -1,0 +1,36 @@
+@inject CartState CartState
+@implements IDisposable
+
+<MudNavMenu>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Storefront">Catalog</MudNavLink>
+    <AuthorizeView>
+        <Authorized>
+            <MudNavLink Href="/cart" Icon="@Icons.Material.Filled.ShoppingCart">
+                Cart
+                @if (CartState.ItemCount > 0)
+                {
+                    <MudBadge Content="@CartState.ItemCount" Color="Color.Secondary" Class="ml-2" />
+                }
+            </MudNavLink>
+            <MudNavLink Href="/orders" Icon="@Icons.Material.Filled.Receipt">My Orders</MudNavLink>
+            <AuthorizeView Roles="Admin" Context="adminContext">
+                <Authorized>
+                    <MudNavGroup Title="Admin" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="true">
+                        <MudNavLink Href="/admin/products" Icon="@Icons.Material.Filled.Inventory2">Products</MudNavLink>
+                        <MudNavLink Href="/admin/orders" Icon="@Icons.Material.Filled.ListAlt">All Orders</MudNavLink>
+                    </MudNavGroup>
+                </Authorized>
+            </AuthorizeView>
+        </Authorized>
+    </AuthorizeView>
+</MudNavMenu>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        CartState.Changed += StateHasChanged;
+        await CartState.RefreshAsync();
+    }
+
+    public void Dispose() => CartState.Changed -= StateHasChanged;
+}

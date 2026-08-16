@@ -1,0 +1,54 @@
+@page "/orders/{Id:guid}"
+@attribute [Authorize]
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+
+<PageTitle>Order @order?.OrderNumber - ShopSphere</PageTitle>
+
+@if (notFound)
+{
+    <MudAlert Severity="Severity.Error">Order not found.</MudAlert>
+}
+else if (order is null)
+{
+    <MudSkeleton Width="100%" Height="200px" />
+}
+else
+{
+    <MudText Typo="Typo.h4" GutterBottom="true">Order @order.OrderNumber</MudText>
+    <MudText Class="mb-2">Placed @order.CreatedAtUtc.ToLocalTime().ToString("f")</MudText>
+    <MudChip T="string" Class="mb-4">@order.Status / @order.PaymentStatus</MudChip>
+
+    <MudText Typo="Typo.h6">Shipping to</MudText>
+    <MudText>@order.ShippingName</MudText>
+    <MudText>@order.ShippingAddressLine, @order.ShippingCity @order.ShippingPostalCode, @order.ShippingCountry</MudText>
+
+    <MudTable Items="order.Items" Hover="true" Class="mt-4">
+        <HeaderContent>
+            <MudTh>Product</MudTh>
+            <MudTh>Unit price</MudTh>
+            <MudTh>Quantity</MudTh>
+            <MudTh>Line total</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ProductName</MudTd>
+            <MudTd>@context.UnitPrice.ToString("C")</MudTd>
+            <MudTd>@context.Quantity</MudTd>
+            <MudTd>@context.LineTotal.ToString("C")</MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    <MudText Typo="Typo.h5" Class="mt-4">Total: @order.TotalAmount.ToString("C")</MudText>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private OrderDto? order;
+    private bool notFound;
+
+    protected override async Task OnInitializedAsync()
+    {
+        order = await ApiClient.GetOrderAsync(Id);
+        notFound = order is null;
+    }
+}

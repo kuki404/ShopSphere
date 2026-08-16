@@ -1,0 +1,136 @@
+@page "/"
+@attribute [AllowAnonymous]
+@using ShopSphere.Application.Common
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject CartState CartState
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>ShopSphere - Shop the catalog</PageTitle>
+<HeadContent>
+    <meta name="description" content="Browse the ShopSphere catalog — electronics, home &amp; kitchen, and books." />
+</HeadContent>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Catalog</MudText>
+
+<MudChipSet T="Guid?" SelectedValueChanged="OnCategoryChangedAsync" SelectedValue="selectedCategoryId" Class="mb-4">
+    <MudChip T="Guid?" Value="@((Guid?)null)">All</MudChip>
+    @if (categories is not null)
+    {
+        @foreach (var category in categories)
+        {
+            <MudChip T="Guid?" Value="@((Guid?)category.Id)">@category.Name</MudChip>
+        }
+    }
+</MudChipSet>
+
+@if (products is null)
+{
+    <MudGrid>
+        @for (var i = 0; i < 6; i++)
+        {
+            <MudItem xs="12" sm="6" md="4"><MudSkeleton Width="100%" Height="220px" /></MudItem>
+        }
+    </MudGrid>
+}
+else if (products.Items.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">No products found in this category yet.</MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var product in products.Items)
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard>
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6">@product.Name</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@product.CategoryName</MudText>
+                        <MudText Typo="Typo.subtitle1" Class="mt-2">@product.Price.ToString("C")</MudText>
+                        <MudText Typo="Typo.caption">@(product.StockQuantity > 0 ? $"{product.StockQuantity} in stock" : "Out of stock")</MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Color="Color.Primary" Href="@($"/products/{product.Id}")">Details</MudButton>
+                        <AuthorizeView>
+                            <Authorized>
+                                <MudButton Color="Color.Secondary" Disabled="@(product.StockQuantity == 0)" OnClick="@(() => AddToCartAsync(product.Id))">Add to cart</MudButton>
+                            </Authorized>
+                            <NotAuthorized>
+                                <MudButton Color="Color.Secondary" Href="/login">Log in to buy</MudButton>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+
+    @if (hasMore)
+    {
+        <MudButton Class="mt-4" Variant="Variant.Outlined" OnClick="LoadMoreAsync" Disabled="loadingMore">Load more</MudButton>
+    }
+}
+
+@code {
+    private IReadOnlyList<CategoryDto>? categories;
+    private KeysetPagedResult<ProductDto>? products;
+    private Guid? selectedCategoryId;
+    private bool hasMore;
+    private bool loadingMore;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await ApiClient.GetCategoriesAsync();
+        await LoadFirstPageAsync();
+    }
+
+    private async Task LoadFirstPageAsync()
+    {
+        products = await ApiClient.BrowseProductsAsync(selectedCategoryId, null, null);
+        hasMore = products?.HasMore ?? false;
+    }
+
+    private async Task OnCategoryChangedAsync(Guid? categoryId)
+    {
+        selectedCategoryId = categoryId;
+        products = null;
+        StateHasChanged();
+        await LoadFirstPageAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (products is null)
+        {
+            return;
+        }
+
+        loadingMore = true;
+        var next = await ApiClient.BrowseProductsAsync(selectedCategoryId, products.LastCreatedAtUtc, products.LastId);
+        loadingMore = false;
+        if (next is null)
+        {
+            return;
+        }
+
+        var merged = products.Items.Concat(next.Items).ToList();
+        products = new KeysetPagedResult<ProductDto>(merged, next.HasMore, next.LastCreatedAtUtc, next.LastId);
+        hasMore = next.HasMore;
+    }
+
+    private async Task AddToCartAsync(Guid productId)
+    {
+        var (cart, error) = await ApiClient.AddToCartAsync(new AddCartItemRequest(productId, 1));
+        if (cart is not null)
+        {
+            await CartState.RefreshAsync();
+            Snackbar.Add("Added to cart.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(error ?? "Could not add to cart.", Severity.Error);
+        }
+    }
+}

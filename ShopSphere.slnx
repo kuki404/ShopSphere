@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ShopSphere.Api/ShopSphere.Api.csproj" />
+    <Project Path="src/ShopSphere.Application/ShopSphere.Application.csproj" />
+    <Project Path="src/ShopSphere.Domain/ShopSphere.Domain.csproj" />
+    <Project Path="src/ShopSphere.Infrastructure/ShopSphere.Infrastructure.csproj" />
+    <Project Path="src/ShopSphere.Web/ShopSphere.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShopSphere.IntegrationTests/ShopSphere.IntegrationTests.csproj" />
+    <Project Path="tests/ShopSphere.UnitTests/ShopSphere.UnitTests.csproj" />
+  </Folder>
+</Solution>
