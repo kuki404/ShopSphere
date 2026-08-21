@@ -11,25 +11,33 @@ public class RefreshToken
     public DateTime? RevokedAtUtc { get; private set; }
     public Guid? ReplacedByTokenId { get; private set; }
 
-    public bool IsActive => RevokedAtUtc is null && DateTime.UtcNow < ExpiresAtUtc;
+    public bool IsActive => IsActiveAt(TimeProvider.System);
+
+    /// <summary>TimeProvider-aware form of <see cref="IsActive"/> so callers (and tests) can drive the "is this token still active" check off a controlled clock instead of the real one.</summary>
+    public bool IsActiveAt(TimeProvider timeProvider) => RevokedAtUtc is null && timeProvider.GetUtcNow().UtcDateTime < ExpiresAtUtc;
 
     private RefreshToken()
     {
         // EF Core materialization constructor.
     }
 
-    public static RefreshToken Create(Guid userId, string tokenHash, TimeSpan lifetime) => new()
+    /// <param name="timeProvider">Defaults to the real system clock when omitted; AuthService passes its injected TimeProvider.</param>
+    public static RefreshToken Create(Guid userId, string tokenHash, TimeSpan lifetime, TimeProvider? timeProvider = null)
     {
-        Id = Guid.NewGuid(),
-        UserId = userId,
-        TokenHash = tokenHash,
-        CreatedAtUtc = DateTime.UtcNow,
-        ExpiresAtUtc = DateTime.UtcNow.Add(lifetime)
-    };
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        return new()
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TokenHash = tokenHash,
+            CreatedAtUtc = now,
+            ExpiresAtUtc = now.Add(lifetime)
+        };
+    }
 
-    public void Revoke(Guid? replacedByTokenId = null)
+    public void Revoke(Guid? replacedByTokenId = null, TimeProvider? timeProvider = null)
     {
-        RevokedAtUtc = DateTime.UtcNow;
+        RevokedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
         ReplacedByTokenId = replacedByTokenId;
     }
 }

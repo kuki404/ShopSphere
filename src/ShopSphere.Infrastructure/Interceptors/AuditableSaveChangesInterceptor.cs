@@ -15,7 +15,7 @@ namespace ShopSphere.Infrastructure.Interceptors;
 ///      relevant entity configuration) then hides soft-deleted rows by default, so "deleting" a
 ///      Category/Product never breaks a historical Order's OrderItem snapshot referencing it.
 /// </summary>
-public class AuditableSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor) : SaveChangesInterceptor
+public class AuditableSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider timeProvider) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -37,7 +37,7 @@ public class AuditableSaveChangesInterceptor(IHttpContextAccessor httpContextAcc
         }
 
         var currentUser = httpContextAccessor.HttpContext?.User?.Identity?.Name;
-        var now = DateTime.UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         // Soft-delete rewrite runs first so a rewritten Deleted->Modified entity is still picked
         // up by the audit loop below (it needs an UpdatedAtUtc stamp too).

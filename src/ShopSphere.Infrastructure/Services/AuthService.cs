@@ -14,7 +14,8 @@ public class AuthService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     ShopSphereDbContext db,
-    ITokenService tokenService) : IAuthService
+    ITokenService tokenService,
+    TimeProvider timeProvider) : IAuthService
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
 
@@ -88,12 +89,12 @@ public class AuthService(
             // account, not just this one token (OWASP / OAuth 2.0 Security BCP reuse detection).
             await db.RefreshTokens
                 .Where(t => t.UserId == storedToken.UserId && t.RevokedAtUtc == null)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAtUtc, DateTime.UtcNow), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAtUtc, timeProvider.GetUtcNow().UtcDateTime), cancellationToken);
 
             return Result<AuthResponse>.Failure("Refresh token has already been used. All sessions were revoked.", ResultErrorType.Conflict);
         }
 
-        if (!storedToken.IsActive)
+        if (!storedToken.IsActiveAt(timeProvider))
         {
             return Result<AuthResponse>.Failure("Refresh token is invalid or expired.", ResultErrorType.NotFound);
         }
@@ -105,7 +106,7 @@ public class AuthService(
         }
 
         var (response, newTokenEntity) = await IssueTokensWithEntityAsync(user, cancellationToken);
-        storedToken.Revoke(newTokenEntity.Id);
+        storedToken.Revoke(newTokenEntity.Id, timeProvider);
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<AuthResponse>.Success(response);
@@ -129,7 +130,7 @@ public class AuthService(
         var accessToken = tokenService.CreateAccessToken(new TokenSubject(user.Id, user.Email!, user.DisplayName, isAdmin));
 
         var (rawRefreshToken, refreshTokenHash) = tokenService.CreateRefreshToken();
-        var refreshTokenEntity = RefreshToken.Create(user.Id, refreshTokenHash, RefreshTokenLifetime);
+        var refreshTokenEntity = RefreshToken.Create(user.Id, refreshTokenHash, RefreshTokenLifetime, timeProvider);
         db.RefreshTokens.Add(refreshTokenEntity);
         await db.SaveChangesAsync(cancellationToken);
 

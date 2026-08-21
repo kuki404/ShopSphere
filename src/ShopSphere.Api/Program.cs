@@ -22,6 +22,9 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHttpContextAccessor();
+// TimeProvider.System is the real-clock default for every environment; tests override it (e.g.
+// FakeTimeProvider) via WebApplicationFactory service replacement instead of touching this line.
+builder.Services.AddSingleton(TimeProvider.System);
 // Singleton (not Scoped): it only depends on the singleton IHttpContextAccessor, and being a
 // singleton lets it be baked into the DbContext pool's shared options (see AddDbContextPool
 // below) without hitting "cannot resolve scoped service from a pooled/root provider".

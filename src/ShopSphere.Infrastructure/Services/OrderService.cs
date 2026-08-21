@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ShopSphere.Infrastructure.Services;
 
 /// <summary>Injects ShopSphereDbContext directly — no repository layer.</summary>
-public class OrderService(ShopSphereDbContext db) : IOrderService
+public class OrderService(ShopSphereDbContext db, TimeProvider timeProvider) : IOrderService
 {
     /// <summary>
     /// The one genuinely transactional write in this app. In a single database transaction:
@@ -65,7 +65,7 @@ public class OrderService(ShopSphereDbContext db) : IOrderService
                 return Result<OrderDto>.Failure("Some items are out of stock, please review your cart: " + string.Join(" ", conflicts), ResultErrorType.Conflict);
             }
 
-            var order = Order.Create(userId, request.ShippingName, request.ShippingAddressLine, request.ShippingCity, request.ShippingPostalCode, request.ShippingCountry);
+            var order = Order.Create(userId, request.ShippingName, request.ShippingAddressLine, request.ShippingCity, request.ShippingPostalCode, request.ShippingCountry, timeProvider);
 
             foreach (var item in cart.Items)
             {

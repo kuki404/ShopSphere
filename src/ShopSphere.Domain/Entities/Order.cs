@@ -35,19 +35,22 @@ public class Order : IAuditable
         // EF Core materialization constructor.
     }
 
-    public static Order Create(Guid userId, string shippingName, string shippingAddressLine, string shippingCity, string shippingPostalCode, string shippingCountry)
+    /// <param name="timeProvider">Defaults to the real system clock when omitted (e.g. existing unit tests that don't care about the exact stamp); OrderService passes its injected TimeProvider so the OrderNumber's date segment is testable/controllable.</param>
+    public static Order Create(Guid userId, string shippingName, string shippingAddressLine, string shippingCity, string shippingPostalCode, string shippingCountry, TimeProvider? timeProvider = null)
     {
         if (string.IsNullOrWhiteSpace(shippingName) || string.IsNullOrWhiteSpace(shippingAddressLine))
         {
             throw new DomainException("Shipping details are required.");
         }
 
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+
         return new Order
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             // Human-friendly, sortable reference distinct from the internal Guid Id.
-            OrderNumber = $"SS-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
+            OrderNumber = $"SS-{now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
             Status = OrderStatus.Pending,
             PaymentStatus = PaymentStatus.Pending,
             ShippingName = shippingName.Trim(),
