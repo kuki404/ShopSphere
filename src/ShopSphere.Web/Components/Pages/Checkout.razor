@@ -23,13 +23,17 @@ else if (error is not null)
 
 <MudPaper Class="pa-4" Elevation="2" Style="max-width:520px">
     <MudForm @ref="form" Model="this">
-        <MudTextField T="string" Label="Full name" @bind-Value="shippingName" Required="true" RequiredError="Full name is required." />
-        <MudTextField T="string" Label="Address" @bind-Value="shippingAddressLine" Required="true" RequiredError="Address is required." Class="mt-2" />
-        <MudTextField T="string" Label="City" @bind-Value="shippingCity" Required="true" RequiredError="City is required." Class="mt-2" />
-        <MudTextField T="string" Label="Postal code" @bind-Value="shippingPostalCode" Required="true" RequiredError="Postal code is required." Class="mt-2" />
+        <MudTextField T="string" Label="Full name" @bind-Value="shippingName" Required="true" RequiredError="Full name is required."
+                      MaxLength="200" Validation="@LengthRule(200, "Full name")" />
+        <MudTextField T="string" Label="Address" @bind-Value="shippingAddressLine" Required="true" RequiredError="Address is required."
+                      MaxLength="300" Validation="@LengthRule(300, "Address")" Class="mt-2" />
+        <MudTextField T="string" Label="City" @bind-Value="shippingCity" Required="true" RequiredError="City is required."
+                      MaxLength="100" Validation="@LengthRule(100, "City")" Class="mt-2" />
+        <MudTextField T="string" Label="Postal code" @bind-Value="shippingPostalCode" Required="true" RequiredError="Postal code is required."
+                      MaxLength="20" Validation="@LengthRule(20, "Postal code")" Class="mt-2" />
         <MudAutocomplete T="string" Label="Country" @bind-Value="shippingCountry" SearchFunc="SearchCountries"
                           Required="true" RequiredError="Country is required." ResetValueOnEmptyText="true"
-                          CoerceText="false" Class="mt-2" />
+                          CoerceText="false" Validation="@(new Func<string, string?>(ValidateCountry))" Class="mt-2" />
     </MudForm>
     <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="PlaceOrderAsync" Disabled="placing">
         Place order (simulated payment)
@@ -46,6 +50,23 @@ else if (error is not null)
     private string? error;
     private string? stockConflictError;
     private bool placing;
+
+    // MaxLength on the input stops overtyping in the browser; the matching rule below is what
+    // actually fails validation for a value pasted or restored past the limit. Both mirror the
+    // [MaxLength] attributes on CheckoutRequest, so the form rejects what the API would reject
+    // instead of round-tripping to a 400. No format rule on the postal code: CheckoutRequest
+    // deliberately has none (postal formats vary too widely across the country list to guess).
+    private static Func<string, string?> LengthRule(int maxLength, string fieldLabel) =>
+        value => string.IsNullOrEmpty(value) || value.Length <= maxLength
+            ? null
+            : $"{fieldLabel} cannot exceed {maxLength} characters.";
+
+    // The autocomplete is free-text (CoerceText is false), so an unrecognised country would
+    // otherwise reach the API — which stores whatever it is given, up to 100 characters.
+    private static string? ValidateCountry(string value) =>
+        string.IsNullOrWhiteSpace(value) || Countries.Names.Contains(value, StringComparer.OrdinalIgnoreCase)
+            ? null
+            : "Select a country from the list.";
 
     private Task<IEnumerable<string>> SearchCountries(string? value, CancellationToken cancellationToken)
     {
