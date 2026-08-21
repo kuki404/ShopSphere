@@ -22,17 +22,22 @@ else if (error is not null)
 }
 
 <MudPaper Class="pa-4" Elevation="2" Style="max-width:520px">
-    <MudTextField T="string" Label="Full name" @bind-Value="shippingName" Required="true" />
-    <MudTextField T="string" Label="Address" @bind-Value="shippingAddressLine" Required="true" Class="mt-2" />
-    <MudTextField T="string" Label="City" @bind-Value="shippingCity" Required="true" Class="mt-2" />
-    <MudTextField T="string" Label="Postal code" @bind-Value="shippingPostalCode" Required="true" Class="mt-2" />
-    <MudTextField T="string" Label="Country" @bind-Value="shippingCountry" Required="true" Class="mt-2" />
+    <MudForm @ref="form" Model="this">
+        <MudTextField T="string" Label="Full name" @bind-Value="shippingName" Required="true" RequiredError="Full name is required." />
+        <MudTextField T="string" Label="Address" @bind-Value="shippingAddressLine" Required="true" RequiredError="Address is required." Class="mt-2" />
+        <MudTextField T="string" Label="City" @bind-Value="shippingCity" Required="true" RequiredError="City is required." Class="mt-2" />
+        <MudTextField T="string" Label="Postal code" @bind-Value="shippingPostalCode" Required="true" RequiredError="Postal code is required." Class="mt-2" />
+        <MudAutocomplete T="string" Label="Country" @bind-Value="shippingCountry" SearchFunc="SearchCountries"
+                          Required="true" RequiredError="Country is required." ResetValueOnEmptyText="true"
+                          CoerceText="false" Class="mt-2" />
+    </MudForm>
     <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="PlaceOrderAsync" Disabled="placing">
         Place order (simulated payment)
     </MudButton>
 </MudPaper>
 
 @code {
+    private MudForm form = default!;
     private string shippingName = string.Empty;
     private string shippingAddressLine = string.Empty;
     private string shippingCity = string.Empty;
@@ -42,8 +47,24 @@ else if (error is not null)
     private string? stockConflictError;
     private bool placing;
 
+    private Task<IEnumerable<string>> SearchCountries(string? value, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Task.FromResult(Countries.Names.AsEnumerable());
+        }
+
+        return Task.FromResult(Countries.Names.Where(c => c.Contains(value, StringComparison.OrdinalIgnoreCase)));
+    }
+
     private async Task PlaceOrderAsync()
     {
+        await form.ValidateAsync();
+        if (!form.IsValid)
+        {
+            return;
+        }
+
         placing = true;
         error = null;
         stockConflictError = null;
