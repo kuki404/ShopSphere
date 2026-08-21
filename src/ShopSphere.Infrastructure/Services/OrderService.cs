@@ -3,6 +3,7 @@ using ShopSphere.Application.Dtos;
 using ShopSphere.Application.Mapping;
 using ShopSphere.Application.Services;
 using ShopSphere.Domain.Entities;
+using ShopSphere.Domain.Exceptions;
 using ShopSphere.Infrastructure.Query;
 using Microsoft.EntityFrameworkCore;
 
@@ -122,4 +123,32 @@ public class OrderService(ShopSphereDbContext db) : IOrderService
     /// </summary>
     public IAsyncEnumerable<OrderDto> StreamAllOrdersAsync(CancellationToken cancellationToken = default) =>
         db.Orders.AsNoTracking().OrderBy(o => o.CreatedAtUtc).Select(OrderProjections.ToOrderDto).AsAsyncEnumerable();
+
+    public Task<Result<OrderSummaryDto>> MarkOrderShippedAsync(Guid orderId, CancellationToken cancellationToken = default) =>
+        TransitionAsync(orderId, order => order.MarkShipped(), cancellationToken);
+
+    public Task<Result<OrderSummaryDto>> CancelOrderAsync(Guid orderId, CancellationToken cancellationToken = default) =>
+        TransitionAsync(orderId, order => order.Cancel(), cancellationToken);
+
+    /// <summary>Shared plumbing for the admin fulfilment actions — loads the order, applies the domain transition, and turns the DomainException the entity throws for an invalid transition into a Result.Failure instead of a 500.</summary>
+    private async Task<Result<OrderSummaryDto>> TransitionAsync(Guid orderId, Action<Order> transition, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        if (order is null)
+        {
+            return Result<OrderSummaryDto>.Failure("Order not found.", ResultErrorType.NotFound);
+        }
+
+        try
+        {
+            transition(order);
+        }
+        catch (DomainException ex)
+        {
+            return Result<OrderSummaryDto>.Failure(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result<OrderSummaryDto>.Success(new OrderSummaryDto(order.Id, order.OrderNumber, order.Status, order.PaymentStatus, order.TotalAmount, order.CreatedAtUtc));
+    }
 }

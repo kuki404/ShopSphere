@@ -120,6 +120,28 @@ public class ShopSphereApiClient(HttpClient http, AuthSession session)
     public Task<PagedResult<OrderSummaryDto>?> AdminListOrdersAsync(int page = 1, int pageSize = 20) =>
         SendAsync<PagedResult<OrderSummaryDto>>(HttpMethod.Get, $"api/orders?page={page}&pageSize={pageSize}");
 
+    public async Task<(OrderSummaryDto? Order, string? Error)> ShipOrderAsync(Guid id)
+    {
+        var response = await SendRawAsync(HttpMethod.Post, $"api/orders/{id}/ship");
+        if (!response.IsSuccessStatusCode)
+        {
+            return (null, await ReadErrorAsync(response));
+        }
+
+        return (await response.Content.ReadFromJsonAsync<OrderSummaryDto>(), null);
+    }
+
+    public async Task<(OrderSummaryDto? Order, string? Error)> CancelOrderAsync(Guid id)
+    {
+        var response = await SendRawAsync(HttpMethod.Post, $"api/orders/{id}/cancel");
+        if (!response.IsSuccessStatusCode)
+        {
+            return (null, await ReadErrorAsync(response));
+        }
+
+        return (await response.Content.ReadFromJsonAsync<OrderSummaryDto>(), null);
+    }
+
     /// <summary>Downloads the streamed CSV export as bytes (the bearer token has to be attached server-side by this client — a plain browser link can't carry it), for the Admin Orders page to turn into a file-save via JS interop.</summary>
     public async Task<byte[]?> DownloadOrdersCsvAsync()
     {

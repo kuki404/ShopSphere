@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = "Admin")]
 @using ShopSphere.Application.Common
 @using ShopSphere.Application.Dtos
+@using ShopSphere.Domain.Enums
 @inject ShopSphereApiClient ApiClient
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
@@ -27,6 +28,7 @@ else
             <MudTh>Status</MudTh>
             <MudTh>Payment</MudTh>
             <MudTh>Total</MudTh>
+            <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd>@context.OrderNumber</MudTd>
@@ -34,6 +36,18 @@ else
             <MudTd>@context.Status</MudTd>
             <MudTd>@context.PaymentStatus</MudTd>
             <MudTd>@MoneyFormat.ToDisplay(context.TotalAmount)</MudTd>
+            <MudTd>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mr-2"
+                           Disabled="@(context.Status != OrderStatus.Paid)"
+                           OnClick="@(() => ShipAsync(context))">
+                    Ship
+                </MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                           Disabled="@(context.Status == OrderStatus.Shipped || context.Status == OrderStatus.Cancelled)"
+                           OnClick="@(() => CancelAsync(context))">
+                    Cancel
+                </MudButton>
+            </MudTd>
         </RowTemplate>
     </MudTable>
 }
@@ -62,5 +76,27 @@ else
 
         var fileName = $"orders-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
         await JsRuntime.InvokeVoidAsync("downloadFileFromBytes", fileName, Convert.ToBase64String(bytes), "text/csv");
+    }
+
+    private async Task ShipAsync(OrderSummaryDto order)
+    {
+        var (_, error) = await ApiClient.ShipOrderAsync(order.Id);
+        if (error is not null)
+        {
+            Snackbar.Add(error, Severity.Error);
+        }
+
+        orders = await ApiClient.AdminListOrdersAsync(pageSize: 100);
+    }
+
+    private async Task CancelAsync(OrderSummaryDto order)
+    {
+        var (_, error) = await ApiClient.CancelOrderAsync(order.Id);
+        if (error is not null)
+        {
+            Snackbar.Add(error, Severity.Error);
+        }
+
+        orders = await ApiClient.AdminListOrdersAsync(pageSize: 100);
     }
 }

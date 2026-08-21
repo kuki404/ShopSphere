@@ -85,6 +85,16 @@ public class OrdersController(IOrderService orderService, IAuthorizationService 
         }
     }
 
+    [HttpPost("{id:guid}/ship")]
+    [Authorize(Policy = PolicyNames.AdminOnly)]
+    public async Task<ActionResult<OrderSummaryDto>> Ship(Guid id, CancellationToken ct) =>
+        (await orderService.MarkOrderShippedAsync(id, ct)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Policy = PolicyNames.AdminOnly)]
+    public async Task<ActionResult<OrderSummaryDto>> Cancel(Guid id, CancellationToken ct) =>
+        (await orderService.CancelOrderAsync(id, ct)).ToActionResult(this);
+
     private static string CsvEscape(string value) =>
         value.Contains(',') || value.Contains('"') ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
 }
