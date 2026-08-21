@@ -20,7 +20,12 @@
 }
 else
 {
-    <MudTable Items="products.Items" Hover="true">
+    <MudTable Items="products.Items" Hover="true" Filter="MatchesAdminSearch">
+        <ToolBarContent>
+            <MudTextField T="string" @bind-Value="adminSearch" DebounceInterval="200" Immediate="true" Clearable="true"
+                          Placeholder="Search SKU or name" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" Class="mt-0" Style="max-width:320px" />
+        </ToolBarContent>
         <HeaderContent>
             <MudTh>SKU</MudTh>
             <MudTh>Name</MudTh>
@@ -51,6 +56,14 @@ else
 @code {
     private PagedResult<ProductDto>? products;
     private IReadOnlyList<CategoryDto> categories = [];
+    private string? adminSearch;
+
+    // The admin list is loaded as a single page (pageSize 100) and rendered by MudTable, so
+    // filtering in the component is enough here — no extra round-trip or server-side parameter.
+    private bool MatchesAdminSearch(ProductDto product) =>
+        string.IsNullOrWhiteSpace(adminSearch)
+        || product.Sku.Contains(adminSearch, StringComparison.OrdinalIgnoreCase)
+        || product.Name.Contains(adminSearch, StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnInitializedAsync()
     {

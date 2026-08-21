@@ -10,8 +10,8 @@ public interface ICatalogService
     Task<Result<CategoryDto>> UpdateCategoryAsync(Guid categoryId, UpdateCategoryRequest request, CancellationToken cancellationToken = default);
     Task<Result> DeleteCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default);
 
-    /// <summary>Public catalog browse — keyset-paginated, active products only, optionally filtered by category.</summary>
-    Task<KeysetPagedResult<ProductDto>> BrowseProductsAsync(Guid? categoryId, KeysetPagedRequest paging, CancellationToken cancellationToken = default);
+    /// <summary>Public catalog browse — keyset-paginated, active products only, optionally filtered by category and by a free-text search term matched against name, SKU and description.</summary>
+    Task<KeysetPagedResult<ProductDto>> BrowseProductsAsync(Guid? categoryId, string? searchTerm, KeysetPagedRequest paging, CancellationToken cancellationToken = default);
     Task<Result<ProductDto>> GetProductByIdAsync(Guid productId, CancellationToken cancellationToken = default);
 
     /// <summary>Admin listing — offset-paginated, includes inactive products.</summary>

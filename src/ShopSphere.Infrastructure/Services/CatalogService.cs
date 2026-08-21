@@ -12,6 +12,11 @@ namespace ShopSphere.Infrastructure.Services;
 /// <summary>Injects ShopSphereDbContext directly — no repository layer.</summary>
 public class CatalogService(ShopSphereDbContext db, CatalogCache cache) : ICatalogService
 {
+    private const string LikeEscapeCharacter = "\\";
+
+    private static string EscapeLikePattern(string term) =>
+        term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
+
     public Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default) =>
         cache.GetOrCreateCategoriesAsync(async ct =>
         {
@@ -73,7 +78,7 @@ public class CatalogService(ShopSphereDbContext db, CatalogCache cache) : ICatal
         return Result.Success();
     }
 
-    public async Task<KeysetPagedResult<ProductDto>> BrowseProductsAsync(Guid? categoryId, KeysetPagedRequest paging, CancellationToken cancellationToken = default)
+    public async Task<KeysetPagedResult<ProductDto>> BrowseProductsAsync(Guid? categoryId, string? searchTerm, KeysetPagedRequest paging, CancellationToken cancellationToken = default)
     {
         var pageSize = Math.Min(paging.PageSize, KeysetPagedRequest.MaxPageSize);
 
@@ -86,6 +91,19 @@ public class CatalogService(ShopSphereDbContext db, CatalogCache cache) : ICatal
         if (categoryId is not null)
         {
             query = query.Where(p => p.CategoryId == categoryId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            // EF.Functions.Like translates to a SQL LIKE, so the match runs server-side (no client
+            // evaluation). The column collation is SQL Server's default case-insensitive one, so
+            // "head" matches "Headphones". Escaping the LIKE wildcards keeps a literal '%' or '_'
+            // in the user's term from turning into a wildcard.
+            var pattern = $"%{EscapeLikePattern(searchTerm.Trim())}%";
+            query = query.Where(p =>
+                EF.Functions.Like(p.Name, pattern, LikeEscapeCharacter) ||
+                EF.Functions.Like(p.Sku, pattern, LikeEscapeCharacter) ||
+                EF.Functions.Like(p.Description, pattern, LikeEscapeCharacter));
         }
 
         if (paging.LastCreatedAtUtc is { } lastCreated && paging.LastId is { } lastId)

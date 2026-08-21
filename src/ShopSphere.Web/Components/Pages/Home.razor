@@ -14,6 +14,11 @@
 
 <MudText Typo="Typo.h4" GutterBottom="true">Catalog</MudText>
 
+<MudTextField T="string" Value="searchTerm" ValueChanged="OnSearchChangedAsync" DebounceInterval="350"
+              Label="Search products" Placeholder="Search by name, SKU or description"
+              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+              Clearable="true" Immediate="true" Variant="Variant.Outlined" Class="mb-4" Style="max-width:420px" />
+
 <MudChipSet T="Guid?" SelectedValueChanged="OnCategoryChangedAsync" SelectedValue="selectedCategoryId" Class="mb-4">
     <MudChip T="Guid?" Value="@((Guid?)null)">All</MudChip>
     @if (categories is not null)
@@ -36,7 +41,9 @@
 }
 else if (products.Items.Count == 0)
 {
-    <MudAlert Severity="Severity.Info">No products found in this category yet.</MudAlert>
+    <MudAlert Severity="Severity.Info">
+        @(string.IsNullOrWhiteSpace(searchTerm) ? "No products found in this category yet." : $"No products match \"{searchTerm}\".")
+    </MudAlert>
 }
 else
 {
@@ -77,6 +84,7 @@ else
     private IReadOnlyList<CategoryDto>? categories;
     private KeysetPagedResult<ProductDto>? products;
     private Guid? selectedCategoryId;
+    private string? searchTerm;
     private bool hasMore;
     private bool loadingMore;
 
@@ -88,13 +96,21 @@ else
 
     private async Task LoadFirstPageAsync()
     {
-        products = await ApiClient.BrowseProductsAsync(selectedCategoryId, null, null);
+        products = await ApiClient.BrowseProductsAsync(selectedCategoryId, null, null, searchTerm: searchTerm);
         hasMore = products?.HasMore ?? false;
     }
 
     private async Task OnCategoryChangedAsync(Guid? categoryId)
     {
         selectedCategoryId = categoryId;
+        products = null;
+        StateHasChanged();
+        await LoadFirstPageAsync();
+    }
+
+    private async Task OnSearchChangedAsync(string? value)
+    {
+        searchTerm = value;
         products = null;
         StateHasChanged();
         await LoadFirstPageAsync();
@@ -108,7 +124,7 @@ else
         }
 
         loadingMore = true;
-        var next = await ApiClient.BrowseProductsAsync(selectedCategoryId, products.LastCreatedAtUtc, products.LastId);
+        var next = await ApiClient.BrowseProductsAsync(selectedCategoryId, products.LastCreatedAtUtc, products.LastId, searchTerm: searchTerm);
         loadingMore = false;
         if (next is null)
         {

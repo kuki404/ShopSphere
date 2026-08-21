@@ -12,11 +12,11 @@ namespace ShopSphere.Api.Controllers;
 [Route("api/products")]
 public class ProductsController(ICatalogService catalogService) : ControllerBase
 {
-    /// <summary>Public catalog browse — keyset-paginated (see KeysetPagedRequest), active products only.</summary>
+    /// <summary>Public catalog browse — keyset-paginated (see KeysetPagedRequest), active products only. <paramref name="q"/> is an optional free-text filter over name, SKU and description.</summary>
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<KeysetPagedResult<ProductDto>>> Browse([FromQuery] Guid? categoryId, [FromQuery] KeysetPagedRequest paging, CancellationToken ct) =>
-        Ok(await catalogService.BrowseProductsAsync(categoryId, paging, ct));
+    public async Task<ActionResult<KeysetPagedResult<ProductDto>>> Browse([FromQuery] Guid? categoryId, [FromQuery] string? q, [FromQuery] KeysetPagedRequest paging, CancellationToken ct) =>
+        Ok(await catalogService.BrowseProductsAsync(categoryId, q, paging, ct));
 
     [HttpGet("{id:guid}")]
     [AllowAnonymous]

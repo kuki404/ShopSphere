@@ -39,10 +39,11 @@ public class ShopSphereApiClient(HttpClient http, AuthSession session)
     public Task<IReadOnlyList<CategoryDto>?> GetCategoriesAsync() =>
         SendAsync<IReadOnlyList<CategoryDto>>(HttpMethod.Get, "api/categories");
 
-    public Task<KeysetPagedResult<ProductDto>?> BrowseProductsAsync(Guid? categoryId, DateTime? lastCreatedAtUtc, Guid? lastId, int pageSize = 12)
+    public Task<KeysetPagedResult<ProductDto>?> BrowseProductsAsync(Guid? categoryId, DateTime? lastCreatedAtUtc, Guid? lastId, int pageSize = 12, string? searchTerm = null)
     {
         var query = $"api/products?pageSize={pageSize}";
         if (categoryId is not null) query += $"&categoryId={categoryId}";
+        if (!string.IsNullOrWhiteSpace(searchTerm)) query += $"&q={Uri.EscapeDataString(searchTerm.Trim())}";
         if (lastCreatedAtUtc is not null && lastId is not null) query += $"&lastCreatedAtUtc={Uri.EscapeDataString(lastCreatedAtUtc.Value.ToString("O"))}&lastId={lastId}";
         return SendAsync<KeysetPagedResult<ProductDto>>(HttpMethod.Get, query);
     }
