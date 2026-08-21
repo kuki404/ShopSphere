@@ -142,6 +142,35 @@ public class ShopSphereApiClient(HttpClient http, AuthSession session)
         return (await response.Content.ReadFromJsonAsync<OrderSummaryDto>(), null);
     }
 
+    // --- Categories (admin write; GetCategoriesAsync above is public read) ---
+    public async Task<(CategoryDto? Category, string? Error)> CreateCategoryAsync(CreateCategoryRequest request)
+    {
+        var response = await SendRawAsync(HttpMethod.Post, "api/categories", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            return (null, await ReadErrorAsync(response));
+        }
+
+        return (await response.Content.ReadFromJsonAsync<CategoryDto>(), null);
+    }
+
+    public async Task<(CategoryDto? Category, string? Error)> UpdateCategoryAsync(Guid id, UpdateCategoryRequest request)
+    {
+        var response = await SendRawAsync(HttpMethod.Put, $"api/categories/{id}", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            return (null, await ReadErrorAsync(response));
+        }
+
+        return (await response.Content.ReadFromJsonAsync<CategoryDto>(), null);
+    }
+
+    public async Task<(bool Success, string? Error)> DeleteCategoryAsync(Guid id)
+    {
+        var response = await SendRawAsync(HttpMethod.Delete, $"api/categories/{id}");
+        return response.IsSuccessStatusCode ? (true, null) : (false, await ReadErrorAsync(response));
+    }
+
     /// <summary>Downloads the streamed CSV export as bytes (the bearer token has to be attached server-side by this client — a plain browser link can't carry it), for the Admin Orders page to turn into a file-save via JS interop.</summary>
     public async Task<byte[]?> DownloadOrdersCsvAsync()
     {

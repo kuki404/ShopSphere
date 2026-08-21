@@ -1,0 +1,69 @@
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+
+<MudDialog>
+    <TitleContent>@(IsEdit ? "Edit category" : "Create category")</TitleContent>
+    <DialogContent>
+        @if (error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+        }
+        <MudForm @ref="form" Model="this">
+            <MudTextField T="string" Label="Name" @bind-Value="name" Required="true" RequiredError="Name is required." />
+            <MudTextField T="string" Label="Slug" @bind-Value="slug" Required="true" RequiredError="Slug is required." Class="mt-2" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="saving">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public CategoryDto? Category { get; set; }
+
+    private bool IsEdit => Category is not null;
+
+    private MudForm form = default!;
+    private string name = string.Empty;
+    private string slug = string.Empty;
+    private string? error;
+    private bool saving;
+
+    protected override void OnInitialized()
+    {
+        if (Category is not null)
+        {
+            name = Category.Name;
+            slug = Category.Slug;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await form.ValidateAsync();
+        if (!form.IsValid)
+        {
+            return;
+        }
+
+        saving = true;
+        error = null;
+
+        (CategoryDto? Category, string? Error) result = IsEdit
+            ? await ApiClient.UpdateCategoryAsync(Category!.Id, new UpdateCategoryRequest(name, slug))
+            : await ApiClient.CreateCategoryAsync(new CreateCategoryRequest(name, slug));
+
+        saving = false;
+        if (result.Error is not null)
+        {
+            error = result.Error;
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(result.Category));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

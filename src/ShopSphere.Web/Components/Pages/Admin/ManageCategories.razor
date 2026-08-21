@@ -1,0 +1,79 @@
+@page "/admin/categories"
+@attribute [Authorize(Roles = "Admin")]
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Manage Categories - ShopSphere</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Manage categories</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">
+    New category
+</MudButton>
+
+@if (categories is null)
+{
+    <MudSkeleton Width="100%" Height="300px" />
+}
+else
+{
+    <MudTable Items="categories" Hover="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Slug</MudTh>
+            <MudTh>Products</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.Slug</MudTd>
+            <MudTd>@context.ProductCount</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(context))" aria-label="Edit category" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeleteAsync(context))" aria-label="Delete category" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private IReadOnlyList<CategoryDto>? categories;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync() => categories = await ApiClient.GetCategoriesAsync();
+
+    private async Task CreateAsync()
+    {
+        var dialog = await DialogService.ShowAsync<CategoryEditDialog>("Create category");
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(CategoryDto category)
+    {
+        var parameters = new DialogParameters<CategoryEditDialog> { { x => x.Category, category } };
+        var dialog = await DialogService.ShowAsync<CategoryEditDialog>("Edit category", parameters);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(CategoryDto category)
+    {
+        var (success, error) = await ApiClient.DeleteCategoryAsync(category.Id);
+        if (!success)
+        {
+            Snackbar.Add(error ?? "Could not delete category.", Severity.Error);
+        }
+
+        await LoadAsync();
+    }
+}
