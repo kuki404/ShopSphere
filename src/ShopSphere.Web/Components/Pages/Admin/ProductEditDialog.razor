@@ -1,0 +1,112 @@
+@using ShopSphere.Application.Dtos
+@inject ShopSphereApiClient ApiClient
+
+<MudDialog>
+    <TitleContent>@(IsEdit ? "Edit product" : "Create product")</TitleContent>
+    <DialogContent>
+        @if (error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+        }
+        <MudForm @ref="form" Model="this">
+            <MudSelect T="Guid" Label="Category" @bind-Value="categoryId" Required="true" RequiredError="Category is required.">
+                @foreach (var category in Categories)
+                {
+                    <MudSelectItem Value="@category.Id">@category.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField T="string" Label="SKU" @bind-Value="sku" Required="true" RequiredError="SKU is required." Class="mt-2" Disabled="IsEdit" />
+            <MudTextField T="string" Label="Name" @bind-Value="name" Required="true" RequiredError="Name is required." Class="mt-2" />
+            <MudTextField T="string" Label="Description" @bind-Value="description" Lines="3" Class="mt-2" />
+            <MudNumericField T="decimal" Label="Price" @bind-Value="price" Min="0" Class="mt-2" />
+            @if (!IsEdit)
+            {
+                <MudNumericField T="int" Label="Initial stock" @bind-Value="stockQuantity" Min="0" Class="mt-2" />
+            }
+            @if (IsEdit)
+            {
+                <MudSwitch T="bool" @bind-Value="isActive" Color="Color.Primary" Label="Active" Class="mt-2" />
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="saving">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public ProductDto? Product { get; set; }
+    [Parameter] public IReadOnlyList<CategoryDto> Categories { get; set; } = [];
+
+    private bool IsEdit => Product is not null;
+
+    private MudForm form = default!;
+    private Guid categoryId;
+    private string sku = string.Empty;
+    private string name = string.Empty;
+    private string description = string.Empty;
+    private decimal price;
+    private int stockQuantity;
+    private bool isActive = true;
+    private string? error;
+    private bool saving;
+
+    protected override void OnInitialized()
+    {
+        if (Product is not null)
+        {
+            categoryId = Product.CategoryId;
+            sku = Product.Sku;
+            name = Product.Name;
+            description = Product.Description;
+            price = Product.Price;
+            isActive = Product.IsActive;
+        }
+        else if (Categories.Count > 0)
+        {
+            categoryId = Categories[0].Id;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await form.ValidateAsync();
+        if (!form.IsValid)
+        {
+            return;
+        }
+
+        saving = true;
+        error = null;
+
+        if (IsEdit)
+        {
+            var (product, err) = await ApiClient.UpdateProductAsync(Product!.Id,
+                new UpdateProductRequest(categoryId, name, description, price, isActive, Product.RowVersion));
+            saving = false;
+            if (err is not null)
+            {
+                error = err;
+                return;
+            }
+
+            MudDialog.Close(DialogResult.Ok(product));
+        }
+        else
+        {
+            var created = await ApiClient.CreateProductAsync(new CreateProductRequest(categoryId, sku, name, description, price, stockQuantity));
+            saving = false;
+            if (created is null)
+            {
+                error = "Could not create product.";
+                return;
+            }
+
+            MudDialog.Close(DialogResult.Ok(created));
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

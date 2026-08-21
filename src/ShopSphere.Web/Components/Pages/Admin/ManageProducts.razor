@@ -4,10 +4,15 @@
 @using ShopSphere.Application.Dtos
 @inject ShopSphereApiClient ApiClient
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 
 <PageTitle>Manage Products - ShopSphere</PageTitle>
 
 <MudText Typo="Typo.h4" GutterBottom="true">Manage products</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateAsync">
+    New product
+</MudButton>
 
 @if (products is null)
 {
@@ -35,17 +40,51 @@ else
             <MudTd>
                 <MudSwitch T="bool" Value="context.IsActive" ValueChanged="@(v => ToggleActiveAsync(context, v))" Color="Color.Primary" />
             </MudTd>
-            <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeleteAsync(context.Id))" aria-label="Delete product" /></MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="@(() => EditAsync(context))" aria-label="Edit product" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="@(() => DeleteAsync(context.Id))" aria-label="Delete product" />
+            </MudTd>
         </RowTemplate>
     </MudTable>
 }
 
 @code {
     private PagedResult<ProductDto>? products;
+    private IReadOnlyList<CategoryDto> categories = [];
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await ApiClient.GetCategoriesAsync() ?? [];
+        await LoadAsync();
+    }
 
     private async Task LoadAsync() => products = await ApiClient.AdminListProductsAsync(pageSize: 100);
+
+    private async Task CreateAsync()
+    {
+        var parameters = new DialogParameters<ProductEditDialog> { { x => x.Categories, categories } };
+        var dialog = await DialogService.ShowAsync<ProductEditDialog>("Create product", parameters);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync(ProductDto product)
+    {
+        var parameters = new DialogParameters<ProductEditDialog>
+        {
+            { x => x.Product, product },
+            { x => x.Categories, categories }
+        };
+        var dialog = await DialogService.ShowAsync<ProductEditDialog>("Edit product", parameters);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
 
     private async Task UpdateStockAsync(ProductDto product, int quantity)
     {
