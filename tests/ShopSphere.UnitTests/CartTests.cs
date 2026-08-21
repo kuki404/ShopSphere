@@ -1,3 +1,4 @@
+using Shouldly;
 using ShopSphere.Domain.Entities;
 
 namespace ShopSphere.UnitTests;
@@ -12,8 +13,8 @@ public class CartTests
 
         cart.AddOrMergeItem(productId, 2);
 
-        Assert.Single(cart.Items);
-        Assert.Equal(2, cart.Items[0].Quantity);
+        cart.Items.Count.ShouldBe(1);
+        cart.Items[0].Quantity.ShouldBe(2);
     }
 
     [Fact]
@@ -25,8 +26,8 @@ public class CartTests
         cart.AddOrMergeItem(productId, 2);
         cart.AddOrMergeItem(productId, 3);
 
-        var item = Assert.Single(cart.Items); // still exactly one row for this product
-        Assert.Equal(5, item.Quantity);
+        cart.Items.Count.ShouldBe(1); // still exactly one row for this product
+        cart.Items[0].Quantity.ShouldBe(5);
     }
 
     [Fact]
@@ -37,7 +38,7 @@ public class CartTests
         cart.AddOrMergeItem(Guid.NewGuid(), 1);
         cart.AddOrMergeItem(Guid.NewGuid(), 1);
 
-        Assert.Equal(2, cart.Items.Count);
+        cart.Items.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -51,8 +52,8 @@ public class CartTests
 
         cart.RemoveItem(remove);
 
-        var remaining = Assert.Single(cart.Items);
-        Assert.Equal(keep, remaining.ProductId);
+        cart.Items.Count.ShouldBe(1);
+        cart.Items[0].ProductId.ShouldBe(keep);
     }
 
     [Fact]
@@ -64,6 +65,6 @@ public class CartTests
 
         cart.Clear();
 
-        Assert.Empty(cart.Items);
+        cart.Items.ShouldBeEmpty();
     }
 }

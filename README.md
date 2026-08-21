@@ -82,12 +82,13 @@ tests/
 ## Tests
 
 ```bash
-docker compose up -d db     # integration tests run against a real SQL Server
-dotnet test
+dotnet run --project tests/ShopSphere.UnitTests -c Release
+dotnet run --project tests/ShopSphere.IntegrationTests -c Release
 ```
 
-Includes the two-concurrent-buyers checkout race as an automated test, against a separate
-`ShopSphere_IntegrationTests` database (never touches dev data).
+No manual database setup needed — integration tests spin up their own disposable SQL Server
+container via Testcontainers and reset state between tests with Respawn. Includes the
+two-concurrent-buyers checkout race as an automated test.
 
 ## Configuration
 

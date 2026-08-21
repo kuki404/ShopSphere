@@ -1,50 +1,92 @@
+using System.Data.Common;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Respawn;
+using ShopSphere.Infrastructure;
+using Testcontainers.MsSql;
 
 namespace ShopSphere.IntegrationTests;
 
 /// <summary>
-/// Boots the real Api host against a dedicated "ShopSphere_IntegrationTests" database — separate
-/// from the "ShopSphere" database used for local dev, so test runs never touch dev data. The
-/// override is set as a process environment variable in the static constructor (not via
-/// ConfigureWebHost) because Program.cs (top-level statements) reads configuration to build the
-/// connection string before WebApplicationFactory's host-building customization would apply.
+/// One real SQL Server container for the whole test run (Testcontainers.MsSql), Respawn to reset
+/// state between tests instead of a container per test — per dotnet-testing, matching StaySphere's
+/// pattern. Program.cs (top-level statements) builds the connection string from Sql:* config
+/// before WebApplicationFactory's ConfigureWebHost customization is applied, so that hook arrives
+/// too late here — config is set as process env vars in InitializeAsync, before the warm-up
+/// CreateClient() call that triggers host build, adapted for Testcontainers' dynamically assigned
+/// port. Replaces the previous manually-started shared "docker compose up -d db" container — no
+/// external setup step is required to run these tests anymore.
 /// </summary>
-public class ShopSphereWebApplicationFactory : WebApplicationFactory<Program>
+public class ShopSphereWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    static ShopSphereWebApplicationFactory()
+    private const string SaPassword = "IntegrationTests123!";
+
+    private readonly MsSqlContainer sqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest")
+        .WithPassword(SaPassword)
+        .Build();
+
+    private DbConnection connection = null!;
+    private Respawner respawner = null!;
+
+    public async ValueTask InitializeAsync()
     {
+        await sqlContainer.StartAsync();
+
+        Environment.SetEnvironmentVariable("Sql__Host", sqlContainer.Hostname);
+        Environment.SetEnvironmentVariable("Sql__Port", sqlContainer.GetMappedPublicPort(1433).ToString());
+        Environment.SetEnvironmentVariable("Sql__Password", SaPassword);
         Environment.SetEnvironmentVariable("Sql__Database", "ShopSphere_IntegrationTests");
+        Environment.SetEnvironmentVariable("Jwt__Secret", "local-integration-tests-signing-key-at-least-32-chars-long");
 
         // The "auth" rate limit (5/min) exists to slow down brute-force attempts, not to survive
         // a test suite that legitimately registers/logs in many times in a few seconds.
         Environment.SetEnvironmentVariable("RateLimiting__Auth__PermitLimit", "1000");
 
-        // Falls back to .env.example's own placeholder password — matches a fresh clone's
-        // untouched `.env`, so `cp .env.example .env && docker compose up -d db && dotnet test`
-        // works with zero manual setup. Only applied if User Secrets hasn't already set a real
-        // one, so a developer's `dotnet user-secrets set` still takes priority — checked by
-        // actually reading User Secrets here, not just "is the env var already set", because
-        // environment variables are added AFTER User Secrets in WebApplicationBuilder's default
-        // configuration order and would otherwise silently win and override it.
-        SetIfUnconfigured("Sql:Password", "Sql__Password", Environment.GetEnvironmentVariable("MSSQL_SA_PASSWORD") ?? "ChangeThis123!");
-        SetIfUnconfigured("Jwt:Secret", "Jwt__Secret", "local-integration-tests-signing-key-at-least-32-chars-long");
+        // Triggers host build (lazy on first Server/CreateClient access). Migration is applied
+        // explicitly right after, rather than relying on any Development-only seed gate — that
+        // keeps the test database's schema deterministic regardless of what ASPNETCORE_ENVIRONMENT
+        // the test host happens to run under.
+        using (var warmUpClient = CreateClient())
+        {
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ShopSphereDbContext>();
+            await db.Database.MigrateAsync();
+        }
+
+        var sqlConnection = new SqlConnection(BuildAdoConnectionString());
+        await sqlConnection.OpenAsync();
+
+        respawner = await Respawner.CreateAsync(sqlConnection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            SchemasToInclude = ["dbo"],
+            // AspNetRoles is reference data seeded once by DbInitializer at host startup (never
+            // per-test state) — resetting it away would break every subsequent
+            // RegisterAsync/AddToRoleAsync call with "Role CUSTOMER does not exist.".
+            TablesToIgnore = ["__EFMigrationsHistory", "AspNetRoles"]
+        });
+
+        connection = sqlConnection;
     }
 
-    private static void SetIfUnconfigured(string configKey, string envKey, string fallbackValue)
-    {
-        // An env var here (e.g. a CI-provided real secret) must win outright — respect it as-is
-        // without even probing User Secrets.
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(envKey)))
-        {
-            return;
-        }
+    public Task ResetDatabaseAsync() => respawner.ResetAsync(connection);
 
-        var userSecrets = new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build();
-        if (string.IsNullOrEmpty(userSecrets[configKey]))
-        {
-            Environment.SetEnvironmentVariable(envKey, fallbackValue);
-        }
+    private string BuildAdoConnectionString() =>
+        $"Server={sqlContainer.Hostname},{sqlContainer.GetMappedPublicPort(1433)};" +
+        "Database=ShopSphere_IntegrationTests;User Id=sa;Password=" + SaPassword +
+        ";TrustServerCertificate=True;Encrypt=True";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.UseEnvironment("Development");
+
+    public override async ValueTask DisposeAsync()
+    {
+        await connection.DisposeAsync();
+        await sqlContainer.DisposeAsync();
+        await base.DisposeAsync();
     }
 }
 
@@ -52,7 +94,7 @@ public class ShopSphereWebApplicationFactory : WebApplicationFactory<Program>
 /// Every integration test class shares ONE factory instance via this collection instead of each
 /// declaring its own IClassFixture — xUnit runs test classes in different collections in
 /// parallel, and two hosts migrating/seeding the same shared database at the same time would race
-/// each other (BookIt hit exactly this bug with two IClassFixture&lt;Factory&gt; declarations).
+/// each other.
 /// </summary>
 [CollectionDefinition("Integration")]
 public class IntegrationCollection : ICollectionFixture<ShopSphereWebApplicationFactory>;

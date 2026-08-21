@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Shouldly;
 using ShopSphere.Application.Dtos;
 
 namespace ShopSphere.IntegrationTests;
@@ -13,11 +14,11 @@ public class CheckoutValidationTests(ShopSphereWebApplicationFactory factory)
 {
     private static CheckoutRequest Valid() => new("Jane Doe", "1 Main St", "Springfield", "62704", "USA");
 
-    private async Task<HttpClient> ClientWithCartAsync()
+    private async Task<HttpClient> ClientWithCartAsync(CancellationToken ct)
     {
-        var productId = await factory.SeedProductAsync(stock: 10);
-        var (client, _, _) = await factory.RegisterAndAuthenticateAsync();
-        await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1));
+        var productId = await factory.SeedProductAsync(ct, stock: 10);
+        var (client, _, _) = await factory.RegisterAndAuthenticateAsync(ct);
+        await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1), ct);
         return client;
     }
 
@@ -34,19 +35,23 @@ public class CheckoutValidationTests(ShopSphereWebApplicationFactory factory)
     [MemberData(nameof(OverlongRequests))]
     public async Task Checkout_WithOverlongShippingField_IsRejected(string field, CheckoutRequest request)
     {
-        var client = await ClientWithCartAsync();
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var client = await ClientWithCartAsync(ct);
 
-        var response = await client.PostAsJsonAsync("/api/orders/checkout", request);
+        var response = await client.PostAsJsonAsync("/api/orders/checkout", request, ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadAsStringAsync();
-        Assert.Contains(field, problem, StringComparison.OrdinalIgnoreCase);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadAsStringAsync(ct);
+        problem.ShouldContain(field, Case.Insensitive);
     }
 
     [Fact]
     public async Task Checkout_WithFieldsAtTheirMaximumLength_IsAccepted()
     {
-        var client = await ClientWithCartAsync();
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var client = await ClientWithCartAsync(ct);
 
         var request = Valid() with
         {
@@ -57,7 +62,7 @@ public class CheckoutValidationTests(ShopSphereWebApplicationFactory factory)
             ShippingCountry = new string('x', 100)
         };
 
-        var response = await client.PostAsJsonAsync("/api/orders/checkout", request);
+        var response = await client.PostAsJsonAsync("/api/orders/checkout", request, ct);
 
         response.EnsureSuccessStatusCode();
     }
@@ -65,10 +70,12 @@ public class CheckoutValidationTests(ShopSphereWebApplicationFactory factory)
     [Fact]
     public async Task Checkout_WithBlankRequiredField_IsRejected()
     {
-        var client = await ClientWithCartAsync();
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var client = await ClientWithCartAsync(ct);
 
-        var response = await client.PostAsJsonAsync("/api/orders/checkout", Valid() with { ShippingCity = "" });
+        var response = await client.PostAsJsonAsync("/api/orders/checkout", Valid() with { ShippingCity = "" }, ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

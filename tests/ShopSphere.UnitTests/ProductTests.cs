@@ -1,3 +1,4 @@
+using Shouldly;
 using ShopSphere.Domain.Entities;
 using ShopSphere.Domain.Exceptions;
 
@@ -14,7 +15,7 @@ public class ProductTests
         var product = CreateProduct(stock: 10);
         product.DecrementStock(4);
 
-        Assert.Equal(6, product.StockQuantity);
+        product.StockQuantity.ShouldBe(6);
     }
 
     [Fact]
@@ -22,8 +23,8 @@ public class ProductTests
     {
         var product = CreateProduct(stock: 1);
 
-        Assert.Throws<DomainException>(() => product.DecrementStock(2));
-        Assert.Equal(1, product.StockQuantity); // never goes negative, never partially applied
+        Should.Throw<DomainException>(() => product.DecrementStock(2));
+        product.StockQuantity.ShouldBe(1); // never goes negative, never partially applied
     }
 
     [Fact]
@@ -32,7 +33,7 @@ public class ProductTests
         var product = CreateProduct(stock: 1);
         product.DecrementStock(1);
 
-        Assert.Equal(0, product.StockQuantity);
+        product.StockQuantity.ShouldBe(0);
     }
 
     [Theory]
@@ -41,13 +42,13 @@ public class ProductTests
     public void DecrementStock_NonPositiveQuantity_Throws(int quantity)
     {
         var product = CreateProduct();
-        Assert.Throws<DomainException>(() => product.DecrementStock(quantity));
+        Should.Throw<DomainException>(() => product.DecrementStock(quantity));
     }
 
     [Fact]
     public void Create_WithoutImageUrl_LeavesImageUrlNull()
     {
-        Assert.Null(CreateProduct().ImageUrl);
+        CreateProduct().ImageUrl.ShouldBeNull();
     }
 
     [Fact]
@@ -56,9 +57,9 @@ public class ProductTests
         var product = CreateProduct();
 
         product.SetImageUrl("  https://cdn.example.com/widget.jpg  ");
-        Assert.Equal("https://cdn.example.com/widget.jpg", product.ImageUrl);
+        product.ImageUrl.ShouldBe("https://cdn.example.com/widget.jpg");
 
         product.SetImageUrl("   ");
-        Assert.Null(product.ImageUrl);
+        product.ImageUrl.ShouldBeNull();
     }
 }

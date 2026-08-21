@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- xunit.v3 runs on Microsoft.Testing.Platform, whose `dotnet test` integration needs this
+         explicit opt-in on .NET 10 SDK — the old VSTest bridge is no longer supported. -->
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,7 +18,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit" />
+    <PackageReference Include="Respawn" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -30,6 +36,7 @@
     <ProjectReference Include="..\..\src\ShopSphere.Api\ShopSphere.Api.csproj" />
     <ProjectReference Include="..\..\src\ShopSphere.Application\ShopSphere.Application.csproj" />
     <ProjectReference Include="..\..\src\ShopSphere.Domain\ShopSphere.Domain.csproj" />
+    <ProjectReference Include="..\..\src\ShopSphere.Infrastructure\ShopSphere.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

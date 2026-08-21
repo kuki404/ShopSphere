@@ -1,3 +1,4 @@
+using Shouldly;
 using ShopSphere.Domain.Entities;
 using ShopSphere.Domain.Enums;
 
@@ -13,7 +14,7 @@ public class OrderTests
         order.AddItem(Guid.NewGuid(), "Widget", 9.99m, 3);
         order.AddItem(Guid.NewGuid(), "Gadget", 25.00m, 1);
 
-        Assert.Equal(9.99m * 3 + 25.00m, order.TotalAmount);
+        order.TotalAmount.ShouldBe(9.99m * 3 + 25.00m);
     }
 
     [Fact]
@@ -24,8 +25,8 @@ public class OrderTests
 
         // The snapshot is what the order stored — a later change to the live Product price (not
         // modeled here) should never reach back into this OrderItem or the order's total.
-        Assert.Equal(9.99m, item.UnitPriceSnapshot);
-        Assert.Equal(19.98m, order.TotalAmount);
+        item.UnitPriceSnapshot.ShouldBe(9.99m);
+        order.TotalAmount.ShouldBe(19.98m);
     }
 
     [Fact]
@@ -34,15 +35,15 @@ public class OrderTests
         var order = Order.Create(Guid.NewGuid(), "Jane Doe", "1 Main St", "Springfield", "62704", "USA");
         order.MarkPaid();
 
-        Assert.Equal(OrderStatus.Paid, order.Status);
-        Assert.Equal(PaymentStatus.Succeeded, order.PaymentStatus);
+        order.Status.ShouldBe(OrderStatus.Paid);
+        order.PaymentStatus.ShouldBe(PaymentStatus.Succeeded);
     }
 
     [Fact]
     public void MarkShipped_BeforePaid_Throws()
     {
         var order = Order.Create(Guid.NewGuid(), "Jane Doe", "1 Main St", "Springfield", "62704", "USA");
-        Assert.Throws<ShopSphere.Domain.Exceptions.DomainException>(order.MarkShipped);
+        Should.Throw<ShopSphere.Domain.Exceptions.DomainException>(order.MarkShipped);
     }
 
     [Fact]
@@ -52,6 +53,6 @@ public class OrderTests
         order.MarkPaid();
         order.MarkShipped();
 
-        Assert.Throws<ShopSphere.Domain.Exceptions.DomainException>(order.Cancel);
+        Should.Throw<ShopSphere.Domain.Exceptions.DomainException>(order.Cancel);
     }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Shouldly;
 using ShopSphere.Application.Dtos;
 
 namespace ShopSphere.IntegrationTests;
@@ -12,40 +13,44 @@ public class CheckoutConcurrencyTests(ShopSphereWebApplicationFactory factory)
     [Fact]
     public async Task Checkout_WithSufficientStock_DecrementsStockAndSnapshotsPrice()
     {
-        var productId = await factory.SeedProductAsync(stock: 5, price: 12.50m);
-        var (client, _, _) = await factory.RegisterAndAuthenticateAsync();
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var productId = await factory.SeedProductAsync(ct, stock: 5, price: 12.50m);
+        var (client, _, _) = await factory.RegisterAndAuthenticateAsync(ct);
 
-        var addToCart = await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 2));
+        var addToCart = await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 2), ct);
         addToCart.EnsureSuccessStatusCode();
 
-        var checkout = await client.PostAsJsonAsync("/api/orders/checkout", Shipping);
-        Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
+        var checkout = await client.PostAsJsonAsync("/api/orders/checkout", Shipping, ct);
+        checkout.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var order = await checkout.Content.ReadFromJsonAsync<OrderDto>();
-        Assert.NotNull(order);
-        Assert.Equal(25.00m, order!.TotalAmount);
+        var order = await checkout.Content.ReadFromJsonAsync<OrderDto>(ct);
+        order.ShouldNotBeNull();
+        order!.TotalAmount.ShouldBe(25.00m);
 
-        var product = await client.GetFromJsonAsync<ProductDto>($"/api/products/{productId}");
-        Assert.Equal(3, product!.StockQuantity); // 5 - 2
+        var product = await client.GetFromJsonAsync<ProductDto>($"/api/products/{productId}", ct);
+        product!.StockQuantity.ShouldBe(3); // 5 - 2
 
         // The cart is cleared after a successful checkout.
-        var cart = await client.GetFromJsonAsync<CartDto>("/api/cart");
-        Assert.Empty(cart!.Items);
+        var cart = await client.GetFromJsonAsync<CartDto>("/api/cart", ct);
+        cart!.Items.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task Checkout_ExceedingLiveStock_ReturnsConflictAndLeavesStockUnchanged()
     {
-        var productId = await factory.SeedProductAsync(stock: 1);
-        var (client, _, _) = await factory.RegisterAndAuthenticateAsync();
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var productId = await factory.SeedProductAsync(ct, stock: 1);
+        var (client, _, _) = await factory.RegisterAndAuthenticateAsync(ct);
 
-        await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 5));
+        await client.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 5), ct);
 
-        var checkout = await client.PostAsJsonAsync("/api/orders/checkout", Shipping);
-        Assert.Equal(HttpStatusCode.Conflict, checkout.StatusCode);
+        var checkout = await client.PostAsJsonAsync("/api/orders/checkout", Shipping, ct);
+        checkout.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        var product = await client.GetFromJsonAsync<ProductDto>($"/api/products/{productId}");
-        Assert.Equal(1, product!.StockQuantity); // untouched — the failed checkout never decremented anything
+        var product = await client.GetFromJsonAsync<ProductDto>($"/api/products/{productId}", ct);
+        product!.StockQuantity.ShouldBe(1); // untouched — the failed checkout never decremented anything
     }
 
     /// <summary>
@@ -57,25 +62,27 @@ public class CheckoutConcurrencyTests(ShopSphereWebApplicationFactory factory)
     [Fact]
     public async Task Checkout_TwoConcurrentBuyersOfTheLastUnit_ExactlyOneSucceeds()
     {
-        var productId = await factory.SeedProductAsync(stock: 1);
+        await factory.ResetDatabaseAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var productId = await factory.SeedProductAsync(ct, stock: 1);
 
-        var (clientA, _, _) = await factory.RegisterAndAuthenticateAsync();
-        var (clientB, _, _) = await factory.RegisterAndAuthenticateAsync();
+        var (clientA, _, _) = await factory.RegisterAndAuthenticateAsync(ct);
+        var (clientB, _, _) = await factory.RegisterAndAuthenticateAsync(ct);
 
-        await clientA.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1));
-        await clientB.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1));
+        await clientA.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1), ct);
+        await clientB.PostAsJsonAsync("/api/cart/items", new AddCartItemRequest(productId, 1), ct);
 
-        var checkoutA = clientA.PostAsJsonAsync("/api/orders/checkout", Shipping);
-        var checkoutB = clientB.PostAsJsonAsync("/api/orders/checkout", Shipping);
+        var checkoutA = clientA.PostAsJsonAsync("/api/orders/checkout", Shipping, ct);
+        var checkoutB = clientB.PostAsJsonAsync("/api/orders/checkout", Shipping, ct);
         var results = await Task.WhenAll(checkoutA, checkoutB);
 
         var successCount = results.Count(r => r.StatusCode == HttpStatusCode.OK);
         var conflictCount = results.Count(r => r.StatusCode == HttpStatusCode.Conflict);
 
-        Assert.Equal(1, successCount);
-        Assert.Equal(1, conflictCount);
+        successCount.ShouldBe(1);
+        conflictCount.ShouldBe(1);
 
-        var finalStock = await clientA.GetFromJsonAsync<ProductDto>($"/api/products/{productId}");
-        Assert.Equal(0, finalStock!.StockQuantity); // never negative
+        var finalStock = await clientA.GetFromJsonAsync<ProductDto>($"/api/products/{productId}", ct);
+        finalStock!.StockQuantity.ShouldBe(0); // never negative
     }
 }
