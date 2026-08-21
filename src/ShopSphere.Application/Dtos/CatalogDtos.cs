@@ -18,6 +18,7 @@ public record ProductDto(
     decimal Price,
     int StockQuantity,
     bool IsActive,
+    string? ImageUrl,
     DateTime CreatedAtUtc,
     byte[] RowVersion);
 
@@ -27,7 +28,8 @@ public record CreateProductRequest(
     [Required, MaxLength(200)] string Name,
     [MaxLength(4000)] string Description,
     [Range(0, double.MaxValue)] decimal Price,
-    [Range(0, int.MaxValue)] int StockQuantity);
+    [Range(0, int.MaxValue)] int StockQuantity,
+    [MaxLength(500), Url] string? ImageUrl = null);
 
 public record UpdateProductRequest(
     [Required] Guid CategoryId,
@@ -35,6 +37,7 @@ public record UpdateProductRequest(
     [MaxLength(4000)] string Description,
     [Range(0, double.MaxValue)] decimal Price,
     bool IsActive,
-    [Required] byte[] RowVersion);
+    [Required] byte[] RowVersion,
+    [MaxLength(500), Url] string? ImageUrl = null);
 
 public record UpdateStockRequest([Range(0, int.MaxValue)] int StockQuantity, [Required] byte[] RowVersion);

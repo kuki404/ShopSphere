@@ -16,6 +16,19 @@ else
 {
     <MudText Typo="Typo.h4" GutterBottom="true">@product.Name</MudText>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@product.CategoryName &middot; SKU @product.Sku</MudText>
+
+    @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+    {
+        <MudPaper Class="mb-4" Elevation="1" Style="max-width:420px;overflow:hidden">
+            <img src="@product.ImageUrl" alt="@product.Name" style="width:100%;display:block" />
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Class="mb-4 d-flex align-center justify-center" Elevation="1" Style="max-width:420px;height:240px">
+            <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Large" Class="mud-text-secondary" />
+        </MudPaper>
+    }
     <MudText Class="mb-4">@product.Description</MudText>
     <MudText Typo="Typo.h5" Class="mb-2">@MoneyFormat.ToDisplay(product.Price)</MudText>
     <MudText Typo="Typo.body2" Class="mb-4">@(product.StockQuantity > 0 ? $"{product.StockQuantity} in stock" : "Out of stock")</MudText>

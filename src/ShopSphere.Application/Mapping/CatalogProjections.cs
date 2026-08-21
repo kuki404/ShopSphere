@@ -11,5 +11,5 @@ public static class CatalogProjections
         c => new CategoryDto(c.Id, c.Name, c.Slug, c.Products.Count(p => !p.IsDeleted));
 
     public static readonly Expression<Func<Product, ProductDto>> ToProductDto =
-        p => new ProductDto(p.Id, p.CategoryId, p.Category.Name, p.Sku, p.Name, p.Description, p.Price, p.StockQuantity, p.IsActive, p.CreatedAtUtc, p.RowVersion);
+        p => new ProductDto(p.Id, p.CategoryId, p.Category.Name, p.Sku, p.Name, p.Description, p.Price, p.StockQuantity, p.IsActive, p.ImageUrl, p.CreatedAtUtc, p.RowVersion);
 }

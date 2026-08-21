@@ -149,7 +149,7 @@ public class CatalogService(ShopSphereDbContext db, CatalogCache cache) : ICatal
             return Result<ProductDto>.Failure("A product with that SKU already exists.", ResultErrorType.Conflict);
         }
 
-        var product = Product.Create(request.CategoryId, request.Sku, request.Name, request.Description, request.Price, request.StockQuantity);
+        var product = Product.Create(request.CategoryId, request.Sku, request.Name, request.Description, request.Price, request.StockQuantity, request.ImageUrl);
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
         await cache.InvalidateAsync(cancellationToken);
@@ -168,6 +168,7 @@ public class CatalogService(ShopSphereDbContext db, CatalogCache cache) : ICatal
         db.Entry(product).Property(p => p.RowVersion).OriginalValue = request.RowVersion;
         product.UpdateDetails(request.CategoryId, request.Name, request.Description, request.Price);
         product.SetActive(request.IsActive);
+        product.SetImageUrl(request.ImageUrl);
 
         try
         {

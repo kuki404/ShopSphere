@@ -52,6 +52,16 @@ else
         {
             <MudItem xs="12" sm="6" md="4">
                 <MudCard>
+                    @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                    {
+                        <MudCardMedia Image="@product.ImageUrl" Height="180" title="@product.Name" />
+                    }
+                    else
+                    {
+                        <div class="d-flex align-center justify-center mud-theme-dark" style="height:180px">
+                            <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Large" Class="mud-text-secondary" />
+                        </div>
+                    }
                     <MudCardContent>
                         <MudText Typo="Typo.h6">@product.Name</MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">@product.CategoryName</MudText>

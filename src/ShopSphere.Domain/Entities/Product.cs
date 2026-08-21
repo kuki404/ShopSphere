@@ -22,6 +22,9 @@ public class Product : IAuditable, ISoftDeletable
     public int StockQuantity { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Optional absolute URL of the product image. Null means "no image" — the UI renders a neutral placeholder rather than hotlinking anything external.</summary>
+    public string? ImageUrl { get; private set; }
+
     public byte[] RowVersion { get; private set; } = [];
 
     public DateTime CreatedAtUtc { get; set; }
@@ -35,7 +38,7 @@ public class Product : IAuditable, ISoftDeletable
         // EF Core materialization constructor.
     }
 
-    public static Product Create(Guid categoryId, string sku, string name, string description, decimal price, int stockQuantity)
+    public static Product Create(Guid categoryId, string sku, string name, string description, decimal price, int stockQuantity, string? imageUrl = null)
     {
         if (string.IsNullOrWhiteSpace(sku))
         {
@@ -66,7 +69,8 @@ public class Product : IAuditable, ISoftDeletable
             Description = description.Trim(),
             Price = price,
             StockQuantity = stockQuantity,
-            IsActive = true
+            IsActive = true,
+            ImageUrl = Normalize(imageUrl)
         };
     }
 
@@ -87,6 +91,11 @@ public class Product : IAuditable, ISoftDeletable
         Description = description.Trim();
         Price = price;
     }
+
+    public void SetImageUrl(string? imageUrl) => ImageUrl = Normalize(imageUrl);
+
+    private static string? Normalize(string? imageUrl) =>
+        string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
 
     public void SetActive(bool isActive) => IsActive = isActive;
 

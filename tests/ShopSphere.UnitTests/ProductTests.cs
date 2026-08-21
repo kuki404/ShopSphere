@@ -43,4 +43,22 @@ public class ProductTests
         var product = CreateProduct();
         Assert.Throws<DomainException>(() => product.DecrementStock(quantity));
     }
+
+    [Fact]
+    public void Create_WithoutImageUrl_LeavesImageUrlNull()
+    {
+        Assert.Null(CreateProduct().ImageUrl);
+    }
+
+    [Fact]
+    public void SetImageUrl_TrimsValueAndTreatsBlankAsNull()
+    {
+        var product = CreateProduct();
+
+        product.SetImageUrl("  https://cdn.example.com/widget.jpg  ");
+        Assert.Equal("https://cdn.example.com/widget.jpg", product.ImageUrl);
+
+        product.SetImageUrl("   ");
+        Assert.Null(product.ImageUrl);
+    }
 }

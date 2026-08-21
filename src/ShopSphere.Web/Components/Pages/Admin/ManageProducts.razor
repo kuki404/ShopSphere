@@ -113,7 +113,7 @@ else
     private async Task ToggleActiveAsync(ProductDto product, bool isActive)
     {
         var (_, error) = await ApiClient.UpdateProductAsync(product.Id,
-            new UpdateProductRequest(product.CategoryId, product.Name, product.Description, product.Price, isActive, product.RowVersion));
+            new UpdateProductRequest(product.CategoryId, product.Name, product.Description, product.Price, isActive, product.RowVersion, product.ImageUrl));
         if (error is not null)
         {
             Snackbar.Add(error, Severity.Error);

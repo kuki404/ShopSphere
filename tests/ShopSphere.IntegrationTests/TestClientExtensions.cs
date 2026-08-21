@@ -50,6 +50,18 @@ public static class TestClientExtensions
         return (client, auth);
     }
 
+    /// <summary>Seeds a standalone category directly via the DbContext, for tests that create their own products through the Admin API.</summary>
+    public static async Task<Guid> SeedCategoryAsync(this ShopSphereWebApplicationFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShopSphereDbContext>();
+
+        var category = Category.Create($"Category-{Guid.NewGuid():N}", $"cat-{Guid.NewGuid():N}");
+        db.Categories.Add(category);
+        await db.SaveChangesAsync();
+        return category.Id;
+    }
+
     /// <summary>Seeds a category + a product directly via the DbContext — a test-only shortcut so tests don't all have to go through the Admin HTTP endpoints just to get catalog fixture data.</summary>
     public static async Task<Guid> SeedProductAsync(this ShopSphereWebApplicationFactory factory, int stock = 10, decimal price = 19.99m, string name = "Test Product", string description = "A product for tests.")
     {

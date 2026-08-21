@@ -18,6 +18,9 @@
             <MudTextField T="string" Label="SKU" @bind-Value="sku" Required="true" RequiredError="SKU is required." Class="mt-2" Disabled="IsEdit" />
             <MudTextField T="string" Label="Name" @bind-Value="name" Required="true" RequiredError="Name is required." Class="mt-2" />
             <MudTextField T="string" Label="Description" @bind-Value="description" Lines="3" Class="mt-2" />
+            <MudTextField T="string" Label="Image URL" @bind-Value="imageUrl" Class="mt-2"
+                          Placeholder="https://example.com/product.jpg" HelperText="Optional. Leave blank to show a placeholder."
+                          Validation="@(new Func<string, string?>(ValidateImageUrl))" />
             <MudNumericField T="decimal" Label="Price" @bind-Value="price" Min="0" Class="mt-2" />
             @if (!IsEdit)
             {
@@ -47,6 +50,7 @@
     private string sku = string.Empty;
     private string name = string.Empty;
     private string description = string.Empty;
+    private string? imageUrl;
     private decimal price;
     private int stockQuantity;
     private bool isActive = true;
@@ -61,6 +65,7 @@
             sku = Product.Sku;
             name = Product.Name;
             description = Product.Description;
+            imageUrl = Product.ImageUrl;
             price = Product.Price;
             isActive = Product.IsActive;
         }
@@ -84,7 +89,7 @@
         if (IsEdit)
         {
             var (product, err) = await ApiClient.UpdateProductAsync(Product!.Id,
-                new UpdateProductRequest(categoryId, name, description, price, isActive, Product.RowVersion));
+                new UpdateProductRequest(categoryId, name, description, price, isActive, Product.RowVersion, imageUrl));
             saving = false;
             if (err is not null)
             {
@@ -96,7 +101,7 @@
         }
         else
         {
-            var created = await ApiClient.CreateProductAsync(new CreateProductRequest(categoryId, sku, name, description, price, stockQuantity));
+            var created = await ApiClient.CreateProductAsync(new CreateProductRequest(categoryId, sku, name, description, price, stockQuantity, imageUrl));
             saving = false;
             if (created is null)
             {
@@ -106,6 +111,24 @@
 
             MudDialog.Close(DialogResult.Ok(created));
         }
+    }
+
+    // Mirrors the server-side [Url] + [MaxLength(500)] on Create/UpdateProductRequest.ImageUrl.
+    private static string? ValidateImageUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (value.Trim().Length > 500)
+        {
+            return "Image URL cannot exceed 500 characters.";
+        }
+
+        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? null
+            : "Enter a valid http or https URL.";
     }
 
     private void Cancel() => MudDialog.Cancel();
