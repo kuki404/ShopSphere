@@ -33,7 +33,7 @@ else
             <MudTd>@context.CreatedAtUtc.ToLocalTime().ToString("g")</MudTd>
             <MudTd>@context.Status</MudTd>
             <MudTd>@context.PaymentStatus</MudTd>
-            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+            <MudTd>@MoneyFormat.ToDisplay(context.TotalAmount)</MudTd>
         </RowTemplate>
     </MudTable>
 }

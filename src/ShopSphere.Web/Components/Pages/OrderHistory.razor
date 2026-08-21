@@ -31,7 +31,7 @@ else
             <MudTd>@context.OrderNumber</MudTd>
             <MudTd>@context.CreatedAtUtc.ToLocalTime().ToString("g")</MudTd>
             <MudTd><MudChip T="string" Color="@StatusColor(context.Status)">@context.Status</MudChip></MudTd>
-            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+            <MudTd>@MoneyFormat.ToDisplay(context.TotalAmount)</MudTd>
             <MudTd><MudButton Href="@($"/orders/{context.Id}")">View</MudButton></MudTd>
         </RowTemplate>
     </MudTable>

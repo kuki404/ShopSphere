@@ -17,7 +17,7 @@ else
     <MudText Typo="Typo.h4" GutterBottom="true">@product.Name</MudText>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@product.CategoryName &middot; SKU @product.Sku</MudText>
     <MudText Class="mb-4">@product.Description</MudText>
-    <MudText Typo="Typo.h5" Class="mb-2">@product.Price.ToString("C")</MudText>
+    <MudText Typo="Typo.h5" Class="mb-2">@MoneyFormat.ToDisplay(product.Price)</MudText>
     <MudText Typo="Typo.body2" Class="mb-4">@(product.StockQuantity > 0 ? $"{product.StockQuantity} in stock" : "Out of stock")</MudText>
 
     <AuthorizeView>

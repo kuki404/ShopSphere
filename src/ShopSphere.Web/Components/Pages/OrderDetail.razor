@@ -32,13 +32,13 @@ else
         </HeaderContent>
         <RowTemplate>
             <MudTd>@context.ProductName</MudTd>
-            <MudTd>@context.UnitPrice.ToString("C")</MudTd>
+            <MudTd>@MoneyFormat.ToDisplay(context.UnitPrice)</MudTd>
             <MudTd>@context.Quantity</MudTd>
-            <MudTd>@context.LineTotal.ToString("C")</MudTd>
+            <MudTd>@MoneyFormat.ToDisplay(context.LineTotal)</MudTd>
         </RowTemplate>
     </MudTable>
 
-    <MudText Typo="Typo.h5" Class="mt-4">Total: @order.TotalAmount.ToString("C")</MudText>
+    <MudText Typo="Typo.h5" Class="mt-4">Total: @MoneyFormat.ToDisplay(order.TotalAmount)</MudText>
 }
 
 @code {

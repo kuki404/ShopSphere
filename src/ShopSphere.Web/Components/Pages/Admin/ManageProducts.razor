@@ -27,7 +27,7 @@ else
         <RowTemplate>
             <MudTd>@context.Sku</MudTd>
             <MudTd>@context.Name</MudTd>
-            <MudTd>@context.Price.ToString("C")</MudTd>
+            <MudTd>@MoneyFormat.ToDisplay(context.Price)</MudTd>
             <MudTd>
                 <MudNumericField T="int" Value="context.StockQuantity" Min="0"
                                   ValueChanged="@(q => UpdateStockAsync(context, q))" Style="max-width:100px" />

@@ -48,7 +48,7 @@ else
                     <MudCardContent>
                         <MudText Typo="Typo.h6">@product.Name</MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">@product.CategoryName</MudText>
-                        <MudText Typo="Typo.subtitle1" Class="mt-2">@product.Price.ToString("C")</MudText>
+                        <MudText Typo="Typo.subtitle1" Class="mt-2">@MoneyFormat.ToDisplay(product.Price)</MudText>
                         <MudText Typo="Typo.caption">@(product.StockQuantity > 0 ? $"{product.StockQuantity} in stock" : "Out of stock")</MudText>
                     </MudCardContent>
                     <MudCardActions>
